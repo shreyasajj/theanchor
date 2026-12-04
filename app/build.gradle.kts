@@ -145,11 +145,12 @@ tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
     executionData.setFrom(
         build.file("jacoco/testDebugUnitTest.exec")
     )
+    // The classes as the tests ran them: after Hilt's bytecode transform,
+    // which rewrites every @AndroidEntryPoint class. Matched against the
+    // compiler's own output instead, those classes' coverage would be lost.
     classDirectories.setFrom(
-        files(
-            build.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
-            build.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
-        ).asFileTree.matching { exclude(coverageExclusions) }
+        files(build.dir("intermediates/classes/debug/transformDebugClassesWithAsm/dirs"))
+            .asFileTree.matching { exclude(coverageExclusions) }
     )
     sourceDirectories.setFrom(files("src/main/java"))
     reports {
