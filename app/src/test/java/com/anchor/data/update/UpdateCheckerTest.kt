@@ -18,7 +18,7 @@ class UpdateCheckerTest {
     private val apk = GitHubAsset("anchor-1.2.0.apk", "https://x/anchor-1.2.0.apk", digest = "sha256:ab")
 
     private fun checker(release: () -> GitHubRelease) = UpdateChecker(api = object : GitHubReleasesApi {
-        override suspend fun latest(url: String, accept: String): GitHubRelease {
+        override suspend fun latest(url: String): GitHubRelease {
             assertThat(url).isEqualTo(UpdateChecker.LATEST_URL)
             return release()
         }
