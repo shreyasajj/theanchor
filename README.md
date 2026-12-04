@@ -297,7 +297,8 @@ are therefore signed with one fixed key:
 
 - **CI** reads it from the repository secrets `ANCHOR_KEYSTORE_BASE64`,
   `ANCHOR_KEYSTORE_PASSWORD`, `ANCHOR_KEY_ALIAS` and `ANCHOR_KEY_PASSWORD`, and
-  numbers each build's `versionCode` with the run number.
+  stamps each release's version: `versionName` X.Y.Z and `versionCode`
+  X * 1000000 + Y * 1000 + Z from its `vX.Y.Z` tag.
 - **Locally** Gradle reads `~/.android/anchor-release.properties` (`storeFile`,
   `storePassword`, `keyAlias`, `keyPassword`). Without it, or without the secrets,
   release falls back to the per-machine debug key and that APK installs only fresh.
@@ -320,8 +321,12 @@ installs the debug build with permissions already granted, and screenshots every
 screen into `docs/screenshots/`. See [docs/emulator.md](docs/emulator.md). It is
 pinned to the emulator, so a phone plugged in over USB is never touched.
 
-Pushes to `main` also build both APKs in CI and attach the release APK to a GitHub
-release; see [.github/workflows/android.yml](.github/workflows/android.yml).
+CI runs on every push and pull request with the shared workflows from
+[shreyasajj/ci](https://github.com/shreyasajj/ci): unit tests with JaCoCo coverage
+(`./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport`), Android
+lint and CodeQL. Every push to `main` that passes is released as `vX.Y.Z` (the version
+follows the conventional commit messages) with both APKs attached; see
+[.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ### First run
 

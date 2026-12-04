@@ -1,23 +1,31 @@
-# Dependabot opens a pull request whenever a dependency has a known
-# vulnerability with a fixed version. open-pull-requests-limit: 0 turns off
-# routine version bumps, so only security fixes arrive; those are merged by
-# dependabot-auto-merge.yml once CI passes.
+# .github/dependabot.yml: weekly grouped updates of the gradle dependencies and of the pinned
+# GitHub Actions (the shreyasajj/ci workflows are used at @latest and need no updates). Every
+# update is auto-merged once CI passes (templates/callers/automerge.yml). Add a directory per
+# project if dependencies live elsewhere.
 version: 2
 updates:
-  - package-ecosystem: gradle
-    directory: /
-    schedule:
-      interval: daily
-    open-pull-requests-limit: 0
-    labels: [dependencies, security]
-    commit-message:
-      prefix: "fix(deps)"
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: daily
-    open-pull-requests-limit: 0
-    labels: [dependencies, security]
+      interval: weekly
+    # Wait a week before proposing a new release; security updates are not delayed.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
     commit-message:
-      prefix: "fix(deps)"
+      prefix: fix(deps)
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week before proposing a new release; security updates are not delayed.
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        patterns: ["*"]
+    commit-message:
+      prefix: fix(deps)

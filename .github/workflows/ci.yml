@@ -1,0 +1,165 @@
+# CI on every push and pull request; every push to main that passes CI is released as vX.Y.Z with
+# the signed release APK and the debug APK attached. Tests, coverage and lint run in the shared CI
+# (shreyasajj/ci); the APK build, its signing and the dependency graph stay here.
+#
+# The release key is kept in the repository secrets ANCHOR_KEYSTORE_BASE64 (base64 of the keystore),
+# ANCHOR_KEYSTORE_PASSWORD, ANCHOR_KEY_ALIAS and ANCHOR_KEY_PASSWORD; app/build.gradle.kts reads them
+# from the ANCHOR_* environment variables, and VERSION_NAME and VERSION_CODE for the version.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Pushes to main share one group and never cancel each other, so releases are made in order; pull
+# requests get a group per ref and cancel older runs.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'release' || format('ci-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions: {}
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: shreyasajj/ci/.github/workflows/gradle.yml@latest
+    with:
+      java-version: "25"
+      android-sdk-packages: platforms;android-35 build-tools;35.0.0
+      # The Android Gradle plugin's JaCoCo report (enableUnitTestCoverage on the debug build
+      # type), written to app/build/reports/coverage/test/debug/report.xml.
+      unit: :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+      lint: |
+        android lint: ./gradlew :app:lintDebug
+
+  report:
+    needs: [ci]
+    if: always()
+    permissions:
+      contents: read
+      actions: read
+    uses: shreyasajj/ci/.github/workflows/report.yml@latest
+    with:
+      needs: ${{ toJSON(needs) }}
+      # Turn the 100% standard into a gate once the repository reaches it:
+      # gates: combined=100
+
+  version:
+    needs: report
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: read
+    uses: shreyasajj/ci/.github/workflows/next-version.yml@latest
+    with:
+      # The first release: the builds before it were 1.0 (tags build-N, versionCode up to the run
+      # number), so 1.1.0 (versionCode 1001000) installs over every one of them.
+      initial-version: "1.1.0"
+
+  # Builds the release and debug APKs on every run once CI passes: a pull request stops at the
+  # artifact, a release on main attaches them to the GitHub release.
+  build:
+    needs: [report, version]
+    if: >-
+      always() && needs.report.result == 'success'
+      && (github.event_name != 'push' || needs.version.outputs.release == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Java, the Android SDK and Gradle
+        uses: shreyasajj/ci/actions/gradle-setup@latest
+        with:
+          java-version: "25"
+          android-sdk-packages: platforms;android-35 build-tools;35.0.0
+      # Android installs an update only when it carries the same signature as the installed app,
+      # so release is signed with one fixed key kept in repository secrets. A release must have
+      # it; other builds without it (Dependabot, a fork) fall back to a throwaway debug key and
+      # say so. versionCode = major * 1000000 + minor * 1000 + patch, so minor and patch stay
+      # below 1000. The version goes into the APK only; it is never committed.
+      - name: Build the APKs
+        env:
+          RELEASE: ${{ needs.version.outputs.release }}
+          VERSION: ${{ needs.version.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.ANCHOR_KEYSTORE_BASE64 }}
+          ANCHOR_KEYSTORE_PASSWORD: ${{ secrets.ANCHOR_KEYSTORE_PASSWORD }}
+          ANCHOR_KEY_ALIAS: ${{ secrets.ANCHOR_KEY_ALIAS }}
+          ANCHOR_KEY_PASSWORD: ${{ secrets.ANCHOR_KEY_PASSWORD }}
+        run: |
+          if [ "$RELEASE" = "true" ]; then
+            for name in KEYSTORE_BASE64 ANCHOR_KEYSTORE_PASSWORD ANCHOR_KEY_ALIAS ANCHOR_KEY_PASSWORD; do
+              if [ -z "${!name}" ]; then
+                echo "::error::The release key secret for $name is empty or not set."
+                exit 1
+              fi
+            done
+            IFS=. read -r major minor patch <<< "$VERSION"
+            export VERSION_NAME="$VERSION"
+            export VERSION_CODE=$((major * 1000000 + minor * 1000 + patch))
+            name="anchor-$VERSION"
+          else
+            name="anchor-build-${GITHUB_SHA::7}"
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANCHOR_KEYSTORE_FILE="$RUNNER_TEMP/anchor-release.jks"
+            trap 'rm -f "$ANCHOR_KEYSTORE_FILE"' EXIT
+            base64 --decode <<< "$KEYSTORE_BASE64" > "$ANCHOR_KEYSTORE_FILE"
+          else
+            echo "::warning::No release key secret: this APK is signed with a throwaway key and will not install over an existing app."
+          fi
+          ./gradlew :app:assembleDebug :app:assembleRelease
+          mkdir -p artifacts
+          cp app/build/outputs/apk/release/app-release.apk "artifacts/$name.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "artifacts/$name-debug.apk"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          path: artifacts/*.apk
+          retention-days: 90
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    permissions:
+      contents: write
+    uses: shreyasajj/ci/.github/workflows/publish.yml@latest
+    with:
+      version: ${{ needs.version.outputs.version }}
+      tag: ${{ needs.version.outputs.tag }}
+      notes: ${{ needs.version.outputs.notes }}
+
+  # Resolves the full Gradle graph, transitive dependencies included, so Dependabot alerts cover
+  # more than what the build files declare.
+  dependency-graph:
+    name: Submit dependency graph
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # dependency-submission sets up Gradle itself, so only Java and the SDK are set up here.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platforms;android-35 build-tools;35.0.0
+      - name: Submit the Gradle dependency graph
+        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
