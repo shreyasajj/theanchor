@@ -85,4 +85,19 @@ class AndroidPhoneLocationSourceTest {
         assertThat(fix?.accuracyMeters).isNull()
     }
 
+    /** A context whose location service throws, as a misbehaving ROM might. */
+    private fun failing(error: Throwable) = object : android.content.ContextWrapper(app) {
+        override fun getSystemService(name: String): Any? =
+            if (name == android.content.Context.LOCATION_SERVICE) throw error else super.getSystemService(name)
+    }
+
+    @Test
+    fun `a failing location service reads as no fix, but cancellation goes through`() {
+        grant()
+        assertThat(runBlocking { AndroidPhoneLocationSource(failing(IllegalStateException("rom")), clock).current() }).isNull()
+        val thrown = runCatching {
+            runBlocking { AndroidPhoneLocationSource(failing(kotlinx.coroutines.CancellationException("gone")), clock).current() }
+        }.exceptionOrNull()
+        assertThat(thrown).isInstanceOf(kotlinx.coroutines.CancellationException::class.java)
+    }
 }

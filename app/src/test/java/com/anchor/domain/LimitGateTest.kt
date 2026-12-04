@@ -964,4 +964,30 @@ class LimitGateTest {
         assertThat(g.isPackageInForeground(app)).isFalse()
         assertThat(g.isPackageInForeground(reddit)).isTrue()
     }
+
+    @Test
+    fun `a session ending on an app with no limit is simply asked about`() = runTest {
+        assertThat(gate().afterSessionCap("com.unlimited")).isEqualTo(LimitDecision.Pause(0))
+    }
+
+    @Test
+    fun `recording an open never swallows cancellation`() = runTest {
+        val subject = limit(AppLimit(app, dailyOpens = 1))
+        val cancelled = object : com.anchor.data.usage.LimitOpenDao {
+            override suspend fun insert(open: LimitOpen) = throw kotlinx.coroutines.CancellationException("left")
+            override suspend fun since(subject: String, fromMillis: Long) = emptyList<LimitOpen>()
+            override suspend fun prune(beforeMillis: Long) = Unit
+        }
+        val gate = LimitGate(
+            limits = DaoLimitLookup(db.appLimitDao()),
+            earlyLockDao = db.earlyLockDao(),
+            limitOpenDao = cancelled,
+            usageStatsSource = FakeSource(emptyList()),
+            killSwitch = KillSwitch(FakeHaClient(HaResult.Unavailable)),
+            anchorDate = AnchorDate(clock),
+            settingsProvider = { AnchorSettings() },
+        )
+        val thrown = runCatching { gate.recordOpen(app, subject) }.exceptionOrNull()
+        assertThat(thrown).isInstanceOf(kotlinx.coroutines.CancellationException::class.java)
+    }
 }

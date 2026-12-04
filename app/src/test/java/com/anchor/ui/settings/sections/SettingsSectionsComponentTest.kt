@@ -99,7 +99,7 @@ class SettingsSectionsComponentTest {
         rule.onNodeWithText("Usage limits reset at").assertExists()
         rule.onNodeWithText("04:00").assertExists()
         assertThat(formatMinute(9 * 60 + 5)).isEqualTo("09:05")
-        listOf("Morning ends", "Evening starts", "Usage limits reset at").forEach {
+        listOf("Morning ends", "Evening starts", "Evening ends", "Usage limits reset at").forEach {
             click(it)
             click("Set")
         }

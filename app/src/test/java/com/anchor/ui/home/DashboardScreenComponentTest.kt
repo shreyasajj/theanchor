@@ -195,4 +195,17 @@ class DashboardScreenComponentTest {
         assertThat(countdown(-5)).isEqualTo("0:00")
         assertThat(streakLabel(1)).isEqualTo("1-day streak")
     }
+
+    @Test
+    fun `with the first two granted, setup lists the rest without the warning`() {
+        state = state.copy(
+            permissions = PermissionState(
+                accessibilityEnabled = true, overlayGranted = true, usageStatsGranted = false,
+                notificationsGranted = true, exportFolderChosen = true,
+            ),
+        )
+        show()
+        rule.onNodeWithText("1 left").assertExists()
+        rule.onNodeWithText("Nothing is enforced until the first two are granted.").assertDoesNotExist()
+    }
 }

@@ -102,4 +102,9 @@ class PermissionStateTest {
     fun `location has a reason`() {
         assertThat(PermissionState.reason(PermissionState.LOCATION)).isNotEmpty()
     }
+
+    @Test
+    fun `an unknown item has no reason`() {
+        assertThat(PermissionState.reason("Something else")).isEmpty()
+    }
 }

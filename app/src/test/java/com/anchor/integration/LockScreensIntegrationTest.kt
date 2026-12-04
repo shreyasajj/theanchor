@@ -7,7 +7,9 @@ import android.content.pm.PackageInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -361,6 +363,38 @@ class LockScreensIntegrationTest {
         click("Go to home screen")
         settle.finishing(scenario)
         assertThat(started().single().hasCategory(Intent.CATEGORY_HOME)).isTrue()
+    }
+
+    @Test
+    fun `tapping outside the lock sheet leaves it`() {
+        val scenario = ActivityScenario.launch<ConfirmLockActivity>(ConfirmLockActivity.intent(app, YOUTUBE))
+        settle.on("Lock YouTube now?")
+        compose.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { click(androidx.compose.ui.geometry.Offset(5f, 5f)) }
+        settle.finishing(scenario)
+    }
+
+    @Test
+    fun `leaving the evening sit with the screen on brings it back`() {
+        settle.read { settings.update { it.copy(eveningSitRequired = true, eveningSitMinutes = 1) } }
+        enforcer.begin(LockKind.EVENING_SIT)
+        val scenario = ActivityScenario.launch(EveningSitLockActivity::class.java)
+        settle.on("Begin")
+        started()
+        scenario.moveToState(Lifecycle.State.STARTED)
+        assertThat(started().single().component?.className).isEqualTo(EveningSitLockActivity::class.java.name)
+    }
+
+    @Test
+    fun `a limit on three named apps is called by two of them and a count`() {
+        installApp("com.a", "Alpha")
+        installApp("com.b", "Beta")
+        installApp("com.c", "Gamma")
+        limit("com.a", "com.b", "com.c") { copy(dailyOpens = 1) }
+        val scenario = ActivityScenario.launch<LimitBlockedActivity>(
+            LimitBlockedActivity.intent(app, LimitReason.DAILY_OPENS, 0, "com.a")
+        )
+        settle.on("Limit reached: Alpha, Beta +1")
+        scenario.close()
     }
 
     private companion object {

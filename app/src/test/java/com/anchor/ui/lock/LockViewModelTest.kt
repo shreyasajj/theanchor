@@ -169,4 +169,16 @@ class LockViewModelTest {
         vm.onAnswerChanged("custom:zz", "Priya")
         assertThat(vm.state.value.canSubmit).isTrue()
     }
+
+    @Test
+    fun `a file that could not be written is said, and the answers still count`() = runTest {
+        val failed = FakeSubmit(SubmitResult(log = DailyLog(date = "2026-09-09"), export = ExportResult.Failed("disk")))
+        val vm = viewModel(submit = failed)
+        vm.onAnswerChanged(SlotKey.MISSION, "a")
+        vm.onAnswerChanged(SlotKey.AVOIDING, "b")
+        vm.submitAndWait()
+        assertThat(vm.state.value.submitted).isTrue()
+        assertThat(vm.state.value.exportWarning)
+            .isEqualTo("Saved to the database, but the Markdown file could not be written.")
+    }
 }

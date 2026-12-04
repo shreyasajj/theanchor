@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.app.AppOpsManager
 import android.os.Looper
@@ -281,5 +283,38 @@ class MainActivityIntegrationTest {
 
         compose.onNodeWithContentDescription("Back").performClick()
         settleOn("Answer now")
+    }
+
+    @Test
+    fun `a place saved with precise location goes on to ask for all the time`() {
+        update { it.copy(locationSource = LocationSource.PHONE) }
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val gps = shadowOf(app.getSystemService(LocationManager::class.java))
+        gps.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        launch()
+        settleOn("The Anchor")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        scrollTo("Use current location").performClick()
+
+        settle {
+            gps.simulateLocation(Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 51.5; longitude = -0.12; accuracy = 10f; time = System.currentTimeMillis()
+            })
+            runCatching { shadowOf(activity).lastRequestedPermission?.requestedPermissions?.toList() }.getOrNull()
+                ?.takeIf { it == listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+        }
+        assertThat(runBlocking { withContext(Dispatchers.Default) { settings.current().homePlace } }).isNotNull()
+    }
+
+    @Test
+    fun `a location row granted meanwhile is just refreshed away`() {
+        update { it.copy(locationSource = LocationSource.PHONE) }
+        launch()
+        settleOn(PermissionState.LOCATION)
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+        grant(PermissionState.LOCATION)
+        settle { compose.onAllNodes(hasText(PermissionState.LOCATION)).fetchSemanticsNodes().isEmpty().takeIf { it } }
     }
 }
