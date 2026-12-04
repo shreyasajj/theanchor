@@ -71,11 +71,6 @@ class MorningAlarmScheduler @Inject constructor(
         }
     }
 
-    fun cancel() {
-        alarmManager.cancel(pendingIntent(MorningAlarmReceiver.KIND_MORNING, MORNING_REQUEST_CODE))
-        alarmManager.cancel(pendingIntent(MorningAlarmReceiver.KIND_EVENING, EVENING_REQUEST_CODE))
-    }
-
     private companion object {
         const val MORNING_REQUEST_CODE = 4201
         const val EVENING_REQUEST_CODE = 4202

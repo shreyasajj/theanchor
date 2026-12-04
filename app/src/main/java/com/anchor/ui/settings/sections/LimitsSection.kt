@@ -311,7 +311,7 @@ private fun LimitEditor(
             LimitMode.OPENS -> NumberField("Opens / day", limit.dailyOpens, Modifier.weight(1f)) { v ->
                 onUpdate { it.copy(dailyOpens = v) }
             }
-            LimitMode.TIME -> NumberField("Minutes / day", limit.dailyMinutes, Modifier.weight(1f)) { v ->
+            else -> NumberField("Minutes / day", limit.dailyMinutes, Modifier.weight(1f)) { v ->
                 onUpdate { it.copy(dailyMinutes = v) }
             }
         }

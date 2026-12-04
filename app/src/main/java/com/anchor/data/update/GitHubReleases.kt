@@ -3,7 +3,7 @@ package com.anchor.data.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import retrofit2.http.GET
-import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.Url
 
 @Serializable
@@ -26,8 +26,6 @@ data class GitHubAsset(
 /** The public releases API; the repository is public, so no token is sent. */
 interface GitHubReleasesApi {
     @GET
-    suspend fun latest(
-        @Url url: String,
-        @Header("Accept") accept: String = "application/vnd.github+json",
-    ): GitHubRelease
+    @Headers("Accept: application/vnd.github+json")
+    suspend fun latest(@Url url: String): GitHubRelease
 }

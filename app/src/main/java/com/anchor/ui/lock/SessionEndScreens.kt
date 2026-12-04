@@ -13,13 +13,12 @@ import com.anchor.service.PauseSubject
  * happen. One place, so both roads lead to the same door.
  */
 object SessionEndScreens {
-    suspend fun intentFor(context: Context, limitGate: LimitGate, packageName: String): Intent? {
+    suspend fun intentFor(context: Context, limitGate: LimitGate, packageName: String): Intent {
         val subject = PauseSubject.of(packageName, limitGate.limitFor(packageName))
         return when (val next = limitGate.afterSessionCap(packageName)) {
             // The limit's own question: going in after it is a new open.
             is LimitDecision.Pause -> PauseActivity.intent(context, next.seconds, packageName, subject, countsAsOpen = true)
             is LimitDecision.Blocked -> LimitBlockedActivity.intent(context, next.reason, next.resetsAtMillis, packageName)
-            LimitDecision.Allow, LimitDecision.Waived -> null
         }
     }
 }

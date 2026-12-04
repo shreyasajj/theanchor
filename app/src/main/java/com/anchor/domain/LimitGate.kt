@@ -49,10 +49,13 @@ sealed interface LimitDecision {
      * zero, a plain question with Continue available at once. Every launch
      * of a limited app that is not a rejoin and not blocked is asked.
      */
-    data class Pause(val seconds: Int) : LimitDecision
+    data class Pause(val seconds: Int) : LimitDecision, SessionEnd
 
-    data class Blocked(val reason: LimitReason, val resetsAtMillis: Long) : LimitDecision
+    data class Blocked(val reason: LimitReason, val resetsAtMillis: Long) : LimitDecision, SessionEnd
 }
+
+/** What can follow a session's end: asked again, or blocked. Never simply let in. */
+sealed interface SessionEnd
 
 /**
  * Where the limits come from. The accessibility service asks on every
@@ -176,7 +179,7 @@ class LimitGate @Inject constructor(
      * new open cannot happen: the budget is spent, or a cooldown applies.
      * Also what an early lock does: it is the session ending by hand.
      */
-    suspend fun afterSessionCap(packageName: String): LimitDecision {
+    suspend fun afterSessionCap(packageName: String): SessionEnd {
         val now = anchorDate.nowMillis()
         val limit = limitFor(packageName)?.takeIf { it.isActive }
             ?: return LimitDecision.Pause(0)

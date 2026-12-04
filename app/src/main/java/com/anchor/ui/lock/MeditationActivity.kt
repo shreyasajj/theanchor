@@ -118,7 +118,7 @@ class MeditationActivity : ComponentActivity() {
                                 },
                             )
 
-                            Stage.DONE -> SitDone(
+                            else -> SitDone(
                                 satSeconds = satSeconds,
                                 hint = appLabel?.let { "You can still open $it if you want to." }
                                     ?: "Back to your day.",

@@ -77,7 +77,7 @@ data class BreathState(
     val secondsLeftInPhase: Int,
     val openness: Float,
     val cycle: Int,
-    val millisLeftInPhase: Long = secondsLeftInPhase * 1000L,
+    val millisLeftInPhase: Long,
 )
 
 /** Pure breathing arithmetic, so the pacing is unit-testable. */
@@ -85,7 +85,7 @@ object BreathingGuide {
 
     val DURATION_CHOICES_MINUTES = listOf(1, 3, 5, 10)
 
-    fun stateAt(elapsedMillis: Long, pattern: BreathPattern = BreathPattern()): BreathState {
+    fun stateAt(elapsedMillis: Long, pattern: BreathPattern): BreathState {
         val elapsed = elapsedMillis.coerceAtLeast(0)
         val cycle = (elapsed / pattern.cycleMillis).toInt()
         val inCycle = elapsed % pattern.cycleMillis

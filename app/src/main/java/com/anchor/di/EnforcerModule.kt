@@ -14,9 +14,9 @@ import javax.inject.Singleton
  */
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class EnforcerModule {
+interface EnforcerModule {
 
     @Binds
     @Singleton
-    abstract fun bindLockdownEnforcer(impl: AccessibilityLockdownEnforcer): LockdownEnforcer
+    fun bindLockdownEnforcer(impl: AccessibilityLockdownEnforcer): LockdownEnforcer
 }

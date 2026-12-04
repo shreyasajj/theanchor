@@ -24,7 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 
 /**
@@ -71,12 +72,12 @@ class AnchorForegroundService : Service() {
             },
             RECEIVER_NOT_EXPORTED,
         )
-        scope.launch {
-            OverridePoller.statuses(settingsRepository.settings, screenOn, killSwitch::check).collect { status ->
+        OverridePoller.statuses(settingsRepository.settings, screenOn, killSwitch::check)
+            .onEach { status ->
                 getSystemService(NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, buildNotification(status))
             }
-        }
+            .launchIn(scope)
     }
 
     private fun buildNotification(status: OverrideStatus): Notification {

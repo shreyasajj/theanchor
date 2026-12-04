@@ -197,8 +197,7 @@ class AnchorAccessibilityService : AccessibilityService() {
                 scope.launch {
                     // The session is over: ask again, with the pause. Unless a
                     // new open cannot happen, in which case say why.
-                    SessionEndScreens.intentFor(this@AnchorAccessibilityService, limitGate, packageName)
-                        ?.let { startActivity(it) }
+                    startActivity(SessionEndScreens.intentFor(this@AnchorAccessibilityService, limitGate, packageName))
                 }
             },
         )

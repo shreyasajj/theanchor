@@ -67,7 +67,7 @@ object BreathVibrationPlanner {
     private const val HUM = 70
 
     fun plan(style: VibrationStyle, durationMillis: Long, amplitudeControl: Boolean): VibrationPlan {
-        if (style == VibrationStyle.SILENT || durationMillis < MIN_PHASE_MILLIS) return VibrationPlan.NONE
+        if (durationMillis < MIN_PHASE_MILLIS) return VibrationPlan.NONE
         val segments: List<Pair<Long, Int>> = when (style) {
             VibrationStyle.SWELL_UP -> swell(durationMillis, rising = true, amplitudeControl)
             VibrationStyle.SWELL_DOWN -> swell(durationMillis, rising = false, amplitudeControl)
@@ -75,7 +75,7 @@ object BreathVibrationPlanner {
             VibrationStyle.DOUBLE_TAP ->
                 repeatEverySecond(durationMillis, listOf(70L to TAP, 110L to 0, 70L to TAP, 750L to 0))
             VibrationStyle.HUM -> listOf(durationMillis to if (amplitudeControl) HUM else TAP)
-            VibrationStyle.SILENT -> emptyList()
+            VibrationStyle.SILENT -> return VibrationPlan.NONE
         }
         return cut(segments, durationMillis)
     }

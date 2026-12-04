@@ -142,16 +142,12 @@ class SettingsRepository @Inject constructor(
     }
 
     /** Record that [subject] was shown a pause it has not yet sat through. */
-    suspend fun owePause(subject: String) {
-        if (subject.isBlank()) return
-        update { it.copy(pausesOwed = it.pausesOwed + subject) }
-    }
+    suspend fun owePause(subject: String) =
+        if (subject.isBlank()) Unit else update { it.copy(pausesOwed = it.pausesOwed + subject) }
 
     /** The pause was served, or no longer applies. */
-    suspend fun settlePause(subject: String) {
-        if (subject.isBlank()) return
-        update { it.copy(pausesOwed = it.pausesOwed - subject) }
-    }
+    suspend fun settlePause(subject: String) =
+        if (subject.isBlank()) Unit else update { it.copy(pausesOwed = it.pausesOwed - subject) }
 
     /** Starts the streak clock on [usageDay] if it has never been started. */
     suspend fun ensureStreakStarted(usageDay: String) {
@@ -164,14 +160,12 @@ class SettingsRepository @Inject constructor(
      * restarts tomorrow and the limit is waived until the next reset. Old
      * bypasses are dropped here so the set never grows.
      */
-    suspend fun recordBreak(subject: String, usageDay: String) {
-        update {
-            it.copy(
-                streakStartDay = Streak.startAfterBreak(usageDay),
-                limitBypasses = it.limitBypasses.filter { key -> key.endsWith("|$usageDay") }.toSet() +
-                    Streak.bypassKey(subject, usageDay),
-            )
-        }
+    suspend fun recordBreak(subject: String, usageDay: String) = update {
+        it.copy(
+            streakStartDay = Streak.startAfterBreak(usageDay),
+            limitBypasses = it.limitBypasses.filter { key -> key.endsWith("|$usageDay") }.toSet() +
+                Streak.bypassKey(subject, usageDay),
+        )
     }
 
     private fun Preferences.toSettings(): AnchorSettings {
