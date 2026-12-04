@@ -41,9 +41,11 @@ android {
         applicationId = "com.anchor"
         minSdk = 33
         targetSdk = 35
-        // CI numbers each build so every update is a step up; local builds stay 1.
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0"
+        // A release build gets its version from CI (the vX.Y.Z tag it is released as):
+        // VERSION_NAME is X.Y.Z and VERSION_CODE is X * 1000000 + Y * 1000 + Z, so every
+        // update is a step up. Other builds stay at 0.0.0-dev and 1.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.0.0-dev"
     }
 
     signingConfigs {
@@ -58,6 +60,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // JaCoCo coverage of the unit tests, written by createDebugUnitTestCoverageReport
+            // to build/reports/coverage/test/debug/report.xml.
+            enableUnitTestCoverage = true
+        }
         release {
             // Personal sideload: keep stack traces readable, but ship a real
             // release build. Debug Compose is markedly slower to scroll.

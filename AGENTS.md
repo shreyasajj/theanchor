@@ -115,3 +115,11 @@ Key notes on the new features:
 Custom Questions: The app should store questions in a Room table. The blocking Activity reads the questions from the database and dynamically renders them. This allows the user to change questions without rebuilding the app.
 Remote Kill Switch: This is a simple HA API call before any blocking action. The user can toggle an input_boolean in Home Assistant to temporarily disable the app. This is powerful because it requires the user to actively go to HA to disable it, which adds friction and prevents impulsive disabling.
 Room Detection: The app checks the friendly_name attribute of the HA entity. If the user has multiple device_tracker entities (e.g., one for phone, one for watch), they can configure which one to use. The room list is a simple comma-separated string in Settings.
+
+## Rules for this repository
+
+- Use conventional commit messages (`feat:`, `fix:`, `docs:` ...); they drive releases.
+- Never mention Claude, Claude Code or Anthropic in commits, pull requests, code or docs. Do not add
+  `Co-Authored-By` lines or "Generated with" lines.
+- Third-party actions are pinned to a full commit SHA and run on node24.
+- Reporting stays read-only: report jobs read and comment, they never change the repository.
