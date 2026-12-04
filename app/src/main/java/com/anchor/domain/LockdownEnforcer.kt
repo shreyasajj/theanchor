@@ -36,8 +36,6 @@ interface LockdownEnforcer {
 
     val isActive: Boolean
 
-    val activeKind: LockKind?
-
     /** Bring the lock screen back to the foreground. */
     fun reassert()
 }

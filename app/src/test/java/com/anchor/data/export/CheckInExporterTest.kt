@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** A JoplinApi that must never be called. */
 object NoJoplinApi : JoplinApi {
-    override suspend fun createNote(url: String, body: JoplinNoteRequest): JoplinNoteResponse =
+    override suspend fun createNote(url: String, body: JoplinNoteRequest): Unit =
         error("NoJoplinApi should not be called")
 }
 

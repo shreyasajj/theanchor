@@ -6,9 +6,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 /**
  * The override status for the status notification, polled only when it can
@@ -31,17 +31,15 @@ object OverridePoller {
         intervalMillis: Long = INTERVAL_MILLIS,
     ): Flow<OverrideStatus> {
         // Only what the check depends on; any other settings edit is no reason to ask again.
-        val killSwitch = settings
-            .map { KillSwitchConfig(it) }
-            .distinctUntilChanged()
+        val killSwitch = settings.distinctUntilChangedBy(::killSwitchKey)
         return combine(killSwitch, screenOn.distinctUntilChanged()) { config, on -> config to on }
             .flatMapLatest { (config, on) ->
                 when {
-                    !config.enabled -> flow { emit(OverrideStatus.INACTIVE) }
+                    !config.killSwitchEnabled -> flow { emit(OverrideStatus.INACTIVE) }
                     !on -> flow { }
                     else -> flow {
                         while (true) {
-                            emit(check(config.settings))
+                            emit(check(config))
                             delay(intervalMillis)
                         }
                     }
@@ -50,15 +48,9 @@ object OverridePoller {
             .distinctUntilChanged()
     }
 
-    /** Equal when the parts the kill switch reads are equal. */
-    private class KillSwitchConfig(val settings: AnchorSettings) {
-        val enabled = settings.killSwitchEnabled
-        private val key = listOf(
-            settings.killSwitchEnabled, settings.killSwitchEntityId, settings.killSwitchOverrideState,
-            settings.killSwitchFailOpenOnOutage, settings.haBaseUrl, settings.haToken,
-        )
-
-        override fun equals(other: Any?) = other is KillSwitchConfig && other.key == key
-        override fun hashCode() = key.hashCode()
-    }
+    /** The parts the kill switch reads: equal keys need no new check. */
+    private fun killSwitchKey(settings: AnchorSettings) = listOf(
+        settings.killSwitchEnabled, settings.killSwitchEntityId, settings.killSwitchOverrideState,
+        settings.killSwitchFailOpenOnOutage, settings.haBaseUrl, settings.haToken,
+    )
 }

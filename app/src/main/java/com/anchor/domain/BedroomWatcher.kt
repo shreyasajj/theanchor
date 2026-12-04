@@ -14,6 +14,16 @@ interface BedroomQueries {
     suspend fun decide(packageName: String): BedroomDecision
 }
 
+/** The watcher's questions, answered by the gates the service already holds. */
+class GateBedroomQueries(
+    private val bedroom: BedroomGate,
+    private val limits: LimitGate,
+) : BedroomQueries {
+    override suspend fun watches(packageName: String) = bedroom.watches(packageName)
+    override suspend fun isInForeground(packageName: String) = limits.isPackageInForeground(packageName)
+    override suspend fun decide(packageName: String) = bedroom.decide(packageName)
+}
+
 /**
  * Catches a blocked app that was already open when you walked into the
  * bedroom. While one is in front it asks [BedroomGate] again every

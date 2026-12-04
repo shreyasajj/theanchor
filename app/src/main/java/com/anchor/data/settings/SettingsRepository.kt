@@ -160,13 +160,13 @@ class SettingsRepository @Inject constructor(
      * restarts tomorrow and the limit is waived until the next reset. Old
      * bypasses are dropped here so the set never grows.
      */
-    suspend fun recordBreak(subject: String, usageDay: String) = update {
-        it.copy(
-            streakStartDay = Streak.startAfterBreak(usageDay),
-            limitBypasses = it.limitBypasses.filter { key -> key.endsWith("|$usageDay") }.toSet() +
-                Streak.bypassKey(subject, usageDay),
-        )
-    }
+    suspend fun recordBreak(subject: String, usageDay: String) = update { it.withBreak(subject, usageDay) }
+
+    private fun AnchorSettings.withBreak(subject: String, usageDay: String) = copy(
+        streakStartDay = Streak.startAfterBreak(usageDay),
+        limitBypasses = limitBypasses.filter { key -> key.endsWith("|$usageDay") }.toSet() +
+            Streak.bypassKey(subject, usageDay),
+    )
 
     private fun Preferences.toSettings(): AnchorSettings {
         val d = AnchorSettings()

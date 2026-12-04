@@ -11,7 +11,7 @@ import com.anchor.data.usage.AppLimit
 import com.anchor.domain.AnchorDate
 import com.anchor.domain.BedroomDecision
 import com.anchor.domain.BedroomGate
-import com.anchor.domain.BedroomQueries
+import com.anchor.domain.GateBedroomQueries
 import com.anchor.domain.BedroomWatcher
 import com.anchor.domain.EveningDecision
 import com.anchor.domain.EveningGate
@@ -206,11 +206,7 @@ class AnchorAccessibilityService : AccessibilityService() {
     private val bedroomWatcher by lazy {
         BedroomWatcher(
             scope = scope,
-            queries = object : BedroomQueries {
-                override suspend fun watches(packageName: String) = bedroomGate.watches(packageName)
-                override suspend fun isInForeground(packageName: String) = limitGate.isPackageInForeground(packageName)
-                override suspend fun decide(packageName: String) = bedroomGate.decide(packageName)
-            },
+            queries = GateBedroomQueries(bedroomGate, limitGate),
             onBlocked = { packageName, decision -> showBedroomBlock(packageName, decision) },
         )
     }

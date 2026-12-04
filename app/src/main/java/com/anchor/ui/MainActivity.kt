@@ -17,15 +17,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -207,15 +205,16 @@ class MainActivity : ComponentActivity() {
                         val state by dashboardViewModel.state.collectAsState()
                         // Refresh on every return to the foreground, then keep
                         // the usage figures current while the screen is up.
-                        val lifecycle = LocalLifecycleOwner.current.lifecycle
-                        LaunchedEffect(lifecycle) {
-                            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                dashboardViewModel.refresh()
+                        val ticker = rememberCoroutineScope()
+                        LifecycleResumeEffect(Unit) {
+                            dashboardViewModel.refresh()
+                            val ticks = ticker.launch {
                                 while (true) {
                                     delay(DASHBOARD_TICK_MILLIS)
                                     dashboardViewModel.tick()
                                 }
                             }
+                            onPauseOrDispose { ticks.cancel() }
                         }
                         DashboardScreen(
                             state = state,
@@ -254,11 +253,9 @@ class MainActivity : ComponentActivity() {
                         val updateStatus by appUpdater.status.collectAsState()
                         // Re-read on return from the "install unknown apps" page.
                         var canInstall by remember { mutableStateOf(packageManager.canRequestPackageInstalls()) }
-                        val settingsLifecycle = LocalLifecycleOwner.current.lifecycle
-                        LaunchedEffect(settingsLifecycle) {
-                            settingsLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                canInstall = packageManager.canRequestPackageInstalls()
-                            }
+                        LifecycleResumeEffect(Unit) {
+                            canInstall = packageManager.canRequestPackageInstalls()
+                            onPauseOrDispose { }
                         }
                         SettingsScreen(
                             onPreviewVibration = haptics::preview,
