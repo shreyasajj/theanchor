@@ -47,25 +47,16 @@ import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
-import java.time.Clock
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 /**
- * Central Hilt module: the clock, storage, HTTP, and the small seams the
+ * Central Hilt module: storage, HTTP, and the small seams the
  * domain layer depends on.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-
-    /**
-     * The single source of "now" for the whole app. Every piece of time-window
-     * logic takes this as a dependency so tests can pin it to a fixed instant.
-     */
-    @Provides
-    @Singleton
-    fun provideClock(): Clock = Clock.systemDefaultZone()
 
     // --- Room ---
 
