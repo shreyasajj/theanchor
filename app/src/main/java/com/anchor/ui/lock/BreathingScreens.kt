@@ -54,9 +54,9 @@ fun ChooseSit(
     selected: Int,
     onSelect: (Int) -> Unit,
     onStart: () -> Unit,
+    hint: String,
     skipLabel: String? = null,
     onSkip: () -> Unit = {},
-    hint: String = "${BreathingGuide.describe(BreathPattern())} Follow the circle.",
 ) {
     Eyebrow(eyebrow)
     Spacer(Modifier.height(14.dp))
