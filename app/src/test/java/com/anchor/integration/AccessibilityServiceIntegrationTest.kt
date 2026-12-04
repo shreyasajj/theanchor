@@ -2,6 +2,8 @@ package com.anchor.integration
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Application
+import android.app.usage.UsageStatsManager
+import android.app.usage.UsageEvents
 import android.content.Intent
 import android.os.Looper
 import android.view.MotionEvent
@@ -17,6 +19,10 @@ import com.anchor.data.usage.AppLimitDao
 import com.anchor.data.usage.LimitOpen
 import com.anchor.data.usage.LimitOpenDao
 import com.anchor.di.ClockModule
+import com.anchor.domain.BedroomDecision
+import com.anchor.domain.GateBedroomQueries
+import com.anchor.domain.LimitGate
+import com.anchor.domain.BedroomGate
 import com.anchor.domain.AnchorDate
 import com.anchor.domain.LockKind
 import com.anchor.domain.LockdownState
@@ -80,6 +86,8 @@ class AccessibilityServiceIntegrationTest {
     @Inject lateinit var opens: LimitOpenDao
     @Inject lateinit var logs: DailyLogDao
     @Inject lateinit var anchorDate: AnchorDate
+    @Inject lateinit var bedroomGate: BedroomGate
+    @Inject lateinit var limitGate: LimitGate
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private lateinit var controller: ServiceController<AnchorAccessibilityService>
@@ -102,6 +110,10 @@ class AccessibilityServiceIntegrationTest {
     @After
     fun tearDown() {
         controller.destroy()
+        // Cancelling is cooperative: a decision already past its last
+        // suspension still starts its screen. Let it land here, not in the
+        // next test, which shares Robolectric's record of started screens.
+        quiet()
         LockdownState.end()
         PauseLedger.reset()
         server.shutdown()
@@ -312,6 +324,39 @@ class AccessibilityServiceIntegrationTest {
         shadowOf(Looper.getMainLooper()).idle()
         controller.destroy()
         controller = Robolectric.buildService(AnchorAccessibilityService::class.java).create()
+    }
+
+    @Test
+    fun `a session that runs out with the app in front ends it`() {
+        val limit = limit { copy(sessionMinutes = 1) }
+        val now = clock.millis()
+        io { opens.insert(LimitOpen(subject = limit.subject, packageName = YOUTUBE, atMillis = now - 59_000)) }
+        shadowOf(app.getSystemService(UsageStatsManager::class.java))
+            .addEvent(YOUTUBE, now - 59_000, UsageEvents.Event.ACTIVITY_RESUMED)
+        PauseLedger.complete(limit.subject, System.currentTimeMillis())
+        open(YOUTUBE)
+        quiet()
+        clock.plusSeconds(2)
+        assertThat(nextScreen().component?.className).isEqualTo(PauseActivity::class.java.name)
+    }
+
+    @Test
+    fun `coming back inside a session goes straight in, with the lock button`() {
+        val limit = limit { copy(sessionMinutes = 30) }
+        io { opens.insert(LimitOpen(subject = limit.subject, packageName = YOUTUBE, atMillis = clock.millis() - 60_000)) }
+        open(YOUTUBE)
+        quiet()
+        val windows = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java))
+        assertThat(windows.views).hasSize(1)
+    }
+
+    @Test
+    fun `the bedroom watch asks the gates the service holds`() {
+        configure { it.copy(blockedPackages = setOf(YOUTUBE), bedroomBlockEnabled = true, bedroomRooms = listOf("Bedroom")) }
+        val queries = GateBedroomQueries(bedroomGate, limitGate)
+        assertThat(io { queries.watches(YOUTUBE) }).isTrue()
+        assertThat(io { queries.isInForeground(YOUTUBE) }).isFalse()
+        assertThat(io { queries.decide(YOUTUBE) }).isNotInstanceOf(BedroomDecision.Block::class.java)
     }
 
     @Module
