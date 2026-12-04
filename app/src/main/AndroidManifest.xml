@@ -65,8 +65,7 @@
             android:exported="false"
             android:launchMode="singleInstance"
             android:showOnLockScreen="true"
-            android:taskAffinity=".lock"
-            android:turnScreenOn="true" />
+            android:taskAffinity=".lock" />
 
         <activity
             android:name=".ui.lock.EveningSitLockActivity"
