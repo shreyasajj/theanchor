@@ -245,17 +245,19 @@ class AccessibilityServiceIntegrationTest {
     }
 
     @Test
-    fun `in the evening a blocked app asks the questions, or waits when away`() {
+    fun `in the evening a blocked app asks the questions`() {
         clock.at("2026-12-04T21:00")
         configure { it.copy(blockedPackages = setOf(YOUTUBE), enforceWithoutHomeAssistant = true) }
         open(YOUTUBE)
         val lock = nextScreen()
         assertThat(lock.component?.className).isEqualTo(EveningLockActivity::class.java.name)
         assertThat(lock.getStringExtra(AnchorAccessibilityService.EXTRA_BLOCKED_PACKAGE)).isEqualTo(YOUTUBE)
+    }
 
-        configure { it.copy(enforceWithoutHomeAssistant = false) }
-        clock.plusSeconds(60)
-        open("com.other")
+    @Test
+    fun `in the evening, with nowhere known to be, a blocked app only waits`() {
+        clock.at("2026-12-04T21:00")
+        configure { it.copy(blockedPackages = setOf(YOUTUBE)) }
         open(YOUTUBE)
         val pause = nextScreen()
         assertThat(pause.component?.className).isEqualTo(PauseActivity::class.java.name)
