@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import com.anchor.data.settings.AnchorSettings
 import com.anchor.data.settings.SettingsRepository
 import com.anchor.data.usage.MeditationSession
@@ -137,7 +136,8 @@ class MeditationActivity : ComponentActivity() {
 
     private fun record(seconds: Int) {
         val startedAt = anchorDate.nowMillis() - seconds * 1000L
-        lifecycleScope.launch {
+        // The app scope, so leaving straight after the sit still keeps it.
+        appScope.launch {
             sessionDao.insert(
                 MeditationSession(
                     insteadOfPackage = blockedPackage,
@@ -153,7 +153,8 @@ class MeditationActivity : ComponentActivity() {
         resolved = true
         subject?.let { subject ->
             val firstTap = PauseLedger.complete(subject, System.currentTimeMillis())
-            lifecycleScope.launch { settingsRepository.settlePause(subject) }
+            // The app scope: finish() below would cancel these on the activity's.
+            appScope.launch { settingsRepository.settlePause(subject) }
             // Going in after the sit is the open, as Continue would be.
             val pkg = blockedPackage
             if (countsAsOpen && firstTap && pkg != null) appScope.launch { limitGate.recordOpen(pkg, subject) }

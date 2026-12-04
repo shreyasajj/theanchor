@@ -266,8 +266,10 @@ class PauseActivity : ComponentActivity() {
     private fun continueToApp() {
         completed = true
         val firstTap = PauseLedger.complete(subject, System.currentTimeMillis())
-        lifecycleScope.launch { settingsRepository.settlePause(subject) }
-        // Being let in is the open. On the app scope: finish() would cancel it here.
+        // On the app scope, as is the open: finish() would cancel either here,
+        // and a pause left owed would be asked again after a restart.
+        appScope.launch { settingsRepository.settlePause(subject) }
+        // Being let in is the open.
         if (countsAsOpen && firstTap) appScope.launch { limitGate.recordOpen(blockedPackage, subject) }
         finish()
     }
