@@ -27,7 +27,7 @@ class AppUpdaterTest {
     private fun updater(): AppUpdater {
         val checker = UpdateChecker(object : GitHubReleasesApi {
             override suspend fun latest(url: String, accept: String) = latest()
-        })
+        }, "https://example/latest")
         val downloader = object : ApkDownloader(OkHttpClient()) {
             override fun download(asset: GitHubAsset, dir: File): File? {
                 downloads++

@@ -88,10 +88,35 @@ android {
 // the sandbox loads them without a code source.
 jacoco { toolVersion = libs.versions.jacoco.get() }
 
+/**
+ * The three test levels CI reports apart, chosen with -PtestLevel. Tests are
+ * marked with a JUnit category and stay beside the code they test:
+ *  - unit (no category): one class, its collaborators faked;
+ *  - component (ComponentTest): one screen, activity, service or receiver,
+ *    run under Robolectric with its collaborators faked;
+ *  - integration (IntegrationTest): real pieces together, through the Hilt
+ *    graph, Room, DataStore and HTTP against a local server.
+ * Without the property every level runs, as a developer usually wants.
+ */
+val testLevel: String? = providers.gradleProperty("testLevel").orNull
+val componentCategory = "com.anchor.testing.ComponentTest"
+val integrationCategory = "com.anchor.testing.IntegrationTest"
+
 tasks.withType<Test>().configureEach {
+    // Robolectric with Compose and the Hilt graph needs more than the default heap.
+    maxHeapSize = "3g"
     extensions.configure(JacocoTaskExtension::class.java) {
         isIncludeNoLocationClasses = true
         excludes = listOf("jdk.internal.*")
+    }
+    useJUnit {
+        when (testLevel) {
+            null, "all" -> Unit
+            "unit" -> excludeCategories(componentCategory, integrationCategory)
+            "component" -> includeCategories(componentCategory)
+            "integration" -> includeCategories(integrationCategory)
+            else -> throw GradleException("testLevel must be unit, component or integration, not '$testLevel'")
+        }
     }
 }
 
@@ -158,6 +183,8 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.navigation.compose)
     debugImplementation(libs.compose.ui.tooling)
+    // Hosts createComposeRule's activity in Robolectric component tests.
+    debugImplementation(libs.compose.ui.test.manifest)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -184,6 +211,10 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.work.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.hilt.testing)
+    kspTest(libs.hilt.compiler)
 
     // AGP's lint tool (lint-gradle) resolves its own classpath, which the root
     // build.gradle.kts constraints don't reach, and it brings in versions with

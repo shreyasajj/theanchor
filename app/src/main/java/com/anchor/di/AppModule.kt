@@ -1,10 +1,7 @@
 package com.anchor.di
 
-import com.anchor.data.update.AndroidInstalledBuild
-import com.anchor.data.update.ApkInstaller
 import com.anchor.data.update.GitHubReleasesApi
-import com.anchor.data.update.InstalledBuild
-import com.anchor.data.update.PackageInstallerApkInstaller
+
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -151,12 +148,6 @@ object AppModule {
     @Singleton
     fun provideGitHubReleasesApi(retrofit: Retrofit): GitHubReleasesApi =
         retrofit.create(GitHubReleasesApi::class.java)
-
-    @Provides
-    fun provideApkInstaller(impl: PackageInstallerApkInstaller): ApkInstaller = impl
-
-    @Provides
-    fun provideInstalledBuild(impl: AndroidInstalledBuild): InstalledBuild = impl
 
     @Provides
     @Singleton
