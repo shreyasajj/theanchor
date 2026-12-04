@@ -32,8 +32,6 @@ class AccessibilityLockdownEnforcer @Inject constructor(
 
     override val isActive: Boolean get() = LockdownState.active
 
-    override val activeKind: LockKind? get() = LockdownState.kind
-
     override fun reassert() {
         val target = when (LockdownState.kind ?: return) {
             LockKind.MORNING -> MorningLockActivity::class.java

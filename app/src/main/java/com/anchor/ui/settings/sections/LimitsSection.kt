@@ -311,7 +311,7 @@ private fun LimitEditor(
             LimitMode.OPENS -> NumberField("Opens / day", limit.dailyOpens, Modifier.weight(1f)) { v ->
                 onUpdate { it.copy(dailyOpens = v) }
             }
-            LimitMode.TIME -> NumberField("Minutes / day", limit.dailyMinutes, Modifier.weight(1f)) { v ->
+            else -> NumberField("Minutes / day", limit.dailyMinutes, Modifier.weight(1f)) { v ->
                 onUpdate { it.copy(dailyMinutes = v) }
             }
         }
@@ -400,6 +400,17 @@ fun EveningSection(
             NumberField("Minutes required", settings.eveningSitMinutes, Modifier.fillMaxWidth()) { v ->
                 if (v != null && v > 0) onChange { it.copy(eveningSitMinutes = v) }
             }
+        }
+        SoftDivider(Modifier.padding(vertical = 4.dp))
+        SettingRow(
+            "Grace after coming home",
+            supporting = "Home counts for the evening only once you have been there this many minutes. " +
+                "Until then a blocked app only waits, and the questions and the sit hold off; they come when " +
+                "the grace ends. Leaving takes the questions and the sit away again, unless you have started " +
+                "answering or are mid-breath. 0 asks the moment you are found home.",
+        ) { }
+        NumberField("Minutes at home first", settings.eveningArrivalGraceMinutes, Modifier.fillMaxWidth()) { v ->
+            if (v != null && v >= 0) onChange { it.copy(eveningArrivalGraceMinutes = v) }
         }
     }
 }

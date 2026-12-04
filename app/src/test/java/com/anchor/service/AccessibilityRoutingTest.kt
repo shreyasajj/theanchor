@@ -58,11 +58,16 @@ class AccessibilityRoutingTest {
     }
 
     @Test
-    fun `an evening pause the limit let through is not an open - it is a re-check inside one`() {
-        // Inside an open, the limit says Allow; the evening delay still asks.
-        // Continuing must not record a second open or restart the session.
-        val route = LimitRouting.route(LimitDecision.Allow, EveningDecision.SimpleDelay) as Route.Pause
-        assertThat(route.countsAsOpen).isFalse()
+    fun `inside an open the evening delay stands aside`() {
+        // Coming back inside a session already paid for, away from home in
+        // the evening: no five-second wait on every return.
+        assertThat(LimitRouting.route(LimitDecision.Inside, EveningDecision.SimpleDelay)).isEqualTo(Route.None)
+        assertThat(LimitRouting.entersOpen(LimitDecision.Inside)).isTrue()
+    }
+
+    @Test
+    fun `inside an open the evening questions are still asked`() {
+        assertThat(LimitRouting.route(LimitDecision.Inside, EveningDecision.Strict)).isEqualTo(Route.StrictEvening)
     }
 
     @Test

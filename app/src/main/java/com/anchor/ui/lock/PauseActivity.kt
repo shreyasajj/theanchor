@@ -29,7 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +64,36 @@ object SimpleDelayTimer {
 }
 
 /**
+ * The pause's countdown. Walking away before getting in starts it over:
+ * home, another app, or the screen going off all count, so coming back never
+ * finds the wait already served.
+ *
+ * @param startedAt where a recreated screen left off; null starts now
+ */
+class PauseCountdown(private val now: () -> Long, startedAt: Long? = null) {
+    /** Compose state, so the countdown restarts on screen when this changes. */
+    var startedAt by mutableLongStateOf(startedAt ?: now())
+        private set
+
+    private var away = false
+
+    fun remaining(totalSeconds: Int): Int = SimpleDelayTimer.remaining(now() - startedAt, totalSeconds)
+
+    /** The screen stopped being watched without the user getting in. */
+    fun left() {
+        away = true
+    }
+
+    /** @return true if the user had walked away, in which case the wait starts over now */
+    fun returned(): Boolean {
+        if (!away) return false
+        away = false
+        startedAt = now()
+        return true
+    }
+}
+
+/**
  * Decides how long the single pause screen lasts when the evening gate and a
  * per-app pre-open pause both want one. They are never shown back to back.
  */
@@ -77,9 +107,14 @@ object PauseCoalescing {
         return maxOf(eveningSeconds, limitSeconds)
     }
 
-    /** Whether either gate wants the screen at all; a zero-second limit pause still asks. */
+    /**
+     * Whether either gate wants the screen at all; a zero-second limit pause
+     * still asks. The evening delay is for getting in, not for coming back:
+     * inside an open the user was let into, it stands aside, or every return
+     * from the home screen inside a paid-for session cost another wait.
+     */
     fun wanted(evening: EveningDecision, limit: LimitDecision): Boolean =
-        evening is EveningDecision.SimpleDelay || limit is LimitDecision.Pause
+        (evening is EveningDecision.SimpleDelay && limit !is LimitDecision.Inside) || limit is LimitDecision.Pause
 }
 
 /**
@@ -106,22 +141,25 @@ class PauseActivity : ComponentActivity() {
     /** Whether the limit asked for this pause, so going in is an open. */
     private var countsAsOpen = false
 
+    private lateinit var countdown: PauseCountdown
+
+    /** Set when a new launch replaces this screen, whose countdown must not carry over. */
+    private var replacing = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val totalSeconds = intent.getIntExtra(EXTRA_SECONDS, SimpleDelayTimer.DEFAULT_SECONDS)
         blockedPackage = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE).orEmpty()
         subject = intent.getStringExtra(EXTRA_SUBJECT).orEmpty().ifEmpty { blockedPackage }
         countsAsOpen = intent.getBooleanExtra(EXTRA_COUNTS_AS_OPEN, false)
-        PauseLedger.begin(subject)
-        // Durably, so a process restart does not forget the debt.
-        lifecycleScope.launch { settingsRepository.owePause(subject) }
+        // Kept across a recreate (rotation on a device that ignores
+        // configChanges); never across a new launch, see onNewIntent.
+        countdown = PauseCountdown(SystemClock::elapsedRealtime, savedInstanceState?.getLong(KEY_STARTED_AT)?.takeIf { it > 0 })
+        owe()
         val appLabel = blockedPackage.takeIf { it.isNotEmpty() }?.let { AppLabels.app(this, it) }
 
         setContent {
             AnchorTheme {
-                // Saved, so even a recreate (rotation on a device that
-                // ignores configChanges) keeps the countdown where it was.
-                val start = rememberSaveable { SystemClock.elapsedRealtime() }
                 var remaining by remember { mutableIntStateOf(totalSeconds) }
                 var budget by remember { mutableStateOf(emptyList<String>()) }
 
@@ -129,13 +167,12 @@ class PauseActivity : ComponentActivity() {
                     if (blockedPackage.isNotEmpty()) budget = limitGate.budgetFor(blockedPackage)
                 }
 
-                LaunchedEffect(Unit) {
+                // Keyed on the start, so walking away and back runs it again.
+                LaunchedEffect(countdown.startedAt) {
+                    remaining = countdown.remaining(totalSeconds)
                     while (remaining > 0) {
                         delay(200)
-                        remaining = SimpleDelayTimer.remaining(
-                            elapsedMillis = SystemClock.elapsedRealtime() - start,
-                            totalSeconds = totalSeconds,
-                        )
+                        remaining = countdown.remaining(totalSeconds)
                     }
                 }
 
@@ -213,12 +250,31 @@ class PauseActivity : ComponentActivity() {
         }
     }
 
+    /** The pause is owed until it is sat through; durably, so a process restart does not forget it. */
+    private fun owe() {
+        PauseLedger.begin(subject)
+        lifecycleScope.launch { settingsRepository.owePause(subject) }
+    }
+
+    /** Coming back to a pause walked away from: the whole wait again. */
+    override fun onStart() {
+        super.onStart()
+        if (countdown.returned()) owe()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!replacing) outState.putLong(KEY_STARTED_AT, countdown.startedAt)
+    }
+
     /** The wait was served: let the app through. */
     private fun continueToApp() {
         completed = true
         val firstTap = PauseLedger.complete(subject, System.currentTimeMillis())
-        lifecycleScope.launch { settingsRepository.settlePause(subject) }
-        // Being let in is the open. On the app scope: finish() would cancel it here.
+        // On the app scope, as is the open: finish() would cancel either here,
+        // and a pause left owed would be asked again after a restart.
+        appScope.launch { settingsRepository.settlePause(subject) }
+        // Being let in is the open.
         if (countsAsOpen && firstTap) appScope.launch { limitGate.recordOpen(blockedPackage, subject) }
         finish()
     }
@@ -256,6 +312,7 @@ class PauseActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         completed = true    // this instance is being replaced, not abandoned
+        replacing = true    // and its countdown with it
         recreate()
     }
 
@@ -267,7 +324,10 @@ class PauseActivity : ComponentActivity() {
      * the case where the system recreates it anyway.
      */
     override fun onStop() {
-        if (!completed && !isChangingConfigurations) PauseLedger.abandon(subject)
+        if (!completed && !isChangingConfigurations) {
+            PauseLedger.abandon(subject)
+            countdown.left()
+        }
         super.onStop()
     }
 
@@ -276,6 +336,7 @@ class PauseActivity : ComponentActivity() {
         const val EXTRA_BLOCKED_PACKAGE = "com.anchor.extra.BLOCKED_PACKAGE"
         const val EXTRA_SUBJECT = "com.anchor.extra.PAUSE_SUBJECT"
         const val EXTRA_COUNTS_AS_OPEN = "com.anchor.extra.COUNTS_AS_OPEN"
+        private const val KEY_STARTED_AT = "com.anchor.state.PAUSE_STARTED_AT"
 
         fun intent(
             context: Context,

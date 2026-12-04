@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,12 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
+import com.anchor.data.settings.AnchorSettings
 import com.anchor.data.settings.SettingsRepository
 import com.anchor.data.usage.MeditationSession
 import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.di.ApplicationScope
 import com.anchor.domain.AnchorDate
+import com.anchor.domain.BreathingGuide
 import com.anchor.domain.LimitGate
 import com.anchor.domain.PauseLedger
 import com.anchor.ui.theme.AnchorTheme
@@ -75,15 +77,11 @@ class MeditationActivity : ComponentActivity() {
                 var stage by remember { mutableStateOf(Stage.CHOOSE) }
                 var minutes by remember { mutableStateOf(1) }
                 var satSeconds by remember { mutableStateOf(0) }
+                val settings by settingsRepository.settings.collectAsState(initial = AnchorSettings())
 
-                BackHandler(enabled = true) {
-                    when (stage) {
-                        Stage.CHOOSE -> leave()
-                        // Stopping early still counts for what was actually sat.
-                        Stage.BREATHING -> stage = Stage.DONE
-                        Stage.DONE -> leave()
-                    }
-                }
+                // Mid-sit, the sit's own back handler stops it early, which
+                // still counts what was sat. Before and after, back leaves.
+                BackHandler(enabled = stage != Stage.BREATHING) { leave() }
 
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
                     Column(
@@ -101,10 +99,13 @@ class MeditationActivity : ComponentActivity() {
                                 onStart = { stage = Stage.BREATHING },
                                 skipLabel = "Not now",
                                 onSkip = { leave() },
+                                hint = "${BreathingGuide.describe(settings.breathPattern)} Follow the circle.",
                             )
 
                             Stage.BREATHING -> BreathingSit(
                                 minutes = minutes,
+                                pattern = settings.breathPattern,
+                                vibrations = settings.breathVibrations,
                                 onFinished = { sat ->
                                     satSeconds = sat
                                     record(sat)
@@ -117,7 +118,7 @@ class MeditationActivity : ComponentActivity() {
                                 },
                             )
 
-                            Stage.DONE -> SitDone(
+                            else -> SitDone(
                                 satSeconds = satSeconds,
                                 hint = appLabel?.let { "You can still open $it if you want to." }
                                     ?: "Back to your day.",
@@ -135,7 +136,8 @@ class MeditationActivity : ComponentActivity() {
 
     private fun record(seconds: Int) {
         val startedAt = anchorDate.nowMillis() - seconds * 1000L
-        lifecycleScope.launch {
+        // The app scope, so leaving straight after the sit still keeps it.
+        appScope.launch {
             sessionDao.insert(
                 MeditationSession(
                     insteadOfPackage = blockedPackage,
@@ -151,7 +153,8 @@ class MeditationActivity : ComponentActivity() {
         resolved = true
         subject?.let { subject ->
             val firstTap = PauseLedger.complete(subject, System.currentTimeMillis())
-            lifecycleScope.launch { settingsRepository.settlePause(subject) }
+            // The app scope: finish() below would cancel these on the activity's.
+            appScope.launch { settingsRepository.settlePause(subject) }
             // Going in after the sit is the open, as Continue would be.
             val pkg = blockedPackage
             if (countsAsOpen && firstTap && pkg != null) appScope.launch { limitGate.recordOpen(pkg, subject) }

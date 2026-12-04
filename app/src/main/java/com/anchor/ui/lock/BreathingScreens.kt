@@ -1,6 +1,7 @@
 package com.anchor.ui.lock
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import com.anchor.domain.BreathPattern
+import com.anchor.domain.BreathVibrationPlanner
+import com.anchor.domain.BreathVibrations
 import com.anchor.domain.BreathingGuide
 import com.anchor.ui.components.Eyebrow
 import com.anchor.ui.components.Hint
@@ -51,9 +54,9 @@ fun ChooseSit(
     selected: Int,
     onSelect: (Int) -> Unit,
     onStart: () -> Unit,
+    hint: String,
     skipLabel: String? = null,
     onSkip: () -> Unit = {},
-    hint: String = "Breathe in for four, hold for two, out for six. Follow the circle.",
 ) {
     Eyebrow(eyebrow)
     Spacer(Modifier.height(14.dp))
@@ -95,17 +98,25 @@ fun ChooseSit(
     if (skipLabel != null) TextButton(onClick = onSkip) { Text(skipLabel) }
 }
 
+/**
+ * The sit itself: the circle, the count, and a vibration for every phase
+ * that lasts the whole phase. The screen stays on, dimmed, until it ends.
+ */
 @Composable
 fun BreathingSit(
     minutes: Int,
     onFinished: (Int) -> Unit,
     onStopEarly: (Int) -> Unit,
+    pattern: BreathPattern = BreathPattern(),
+    vibrations: BreathVibrations = BreathVibrations(),
+    haptics: BreathHaptics = rememberBreathHaptics(),
 ) {
-    val pattern = remember { BreathPattern() }
     // Saved so a recreate mid-sit does not restart the breath from zero.
     val start = rememberSaveable { SystemClock.elapsedRealtime() }
     var elapsed by remember { mutableLongStateOf(0L) }
-    val haptics = LocalHapticFeedback.current
+    var done by remember { mutableStateOf(false) }
+
+    KeepScreenOnDimmed()
 
     // Frame-synced so the circle moves smoothly without a busy loop.
     LaunchedEffect(Unit) {
@@ -113,6 +124,8 @@ fun BreathingSit(
             withFrameMillis { }
             elapsed = SystemClock.elapsedRealtime() - start
             if (BreathingGuide.remainingSeconds(elapsed, minutes) == 0) {
+                done = true
+                haptics.play(BreathVibrationPlanner.finished())
                 onFinished(minutes * 60)
                 return@LaunchedEffect
             }
@@ -121,10 +134,19 @@ fun BreathingSit(
 
     val state = BreathingGuide.stateAt(elapsed, pattern)
 
-    // A nudge at each change of phase, so this works with eyes closed.
-    LaunchedEffect(state.phase) {
-        if (elapsed > 0) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    // Each phase plays its own pattern for as long as it lasts, so the hand
+    // always knows which way the breath is going, eyes closed or not.
+    LaunchedEffect(state.phase, state.cycle) {
+        haptics.play(
+            BreathVibrationPlanner.plan(
+                style = vibrations.forPhase(state.phase),
+                durationMillis = state.millisLeftInPhase,
+                amplitudeControl = haptics.amplitudeControl,
+            )
+        )
     }
+    // Leaving early stops the motor; finishing lets the last buzz play out.
+    DisposableEffect(haptics) { onDispose { if (!done) haptics.stop() } }
 
     Text(
         text = BreathingGuide.formatClock(BreathingGuide.remainingSeconds(elapsed, minutes)),
@@ -171,8 +193,12 @@ fun BreathingSit(
         }
     }
 
+    // Back is the same as "That's enough": what was sat still counts.
+    val stopEarly = { onStopEarly((elapsed / 1000L).toInt()) }
+    BackHandler(enabled = !done, onBack = stopEarly)
+
     Spacer(Modifier.height(28.dp))
-    TextButton(onClick = { onStopEarly((elapsed / 1000L).toInt()) }) { Text("That's enough") }
+    TextButton(onClick = stopEarly) { Text("That's enough") }
 }
 
 @Composable

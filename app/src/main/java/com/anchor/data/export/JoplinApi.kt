@@ -11,11 +11,6 @@ data class JoplinNoteRequest(
     val body: String,
 )
 
-@Serializable
-data class JoplinNoteResponse(
-    val id: String = "",
-)
-
 /**
  * Joplin's Web Clipper REST API. The token is a query parameter, not a
  * header, so it is baked into the @Url the caller builds.
@@ -26,5 +21,5 @@ interface JoplinApi {
     suspend fun createNote(
         @Url url: String,
         @Body body: JoplinNoteRequest,
-    ): JoplinNoteResponse
+    )
 }

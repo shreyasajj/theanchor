@@ -20,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import com.anchor.data.settings.AnchorSettings
 import com.anchor.data.settings.SettingsProvider
 import com.anchor.data.usage.MeditationSession
 import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.domain.AnchorDate
 import com.anchor.domain.BreathingGuide
+import com.anchor.domain.EveningPresence
 import com.anchor.domain.EveningSit
 import com.anchor.domain.EveningSitGate
 import com.anchor.domain.LockdownEnforcer
@@ -47,6 +49,7 @@ class EveningSitLockActivity : ComponentActivity() {
     @Inject lateinit var enforcer: LockdownEnforcer
     @Inject lateinit var eveningSitGate: EveningSitGate
     @Inject lateinit var settingsProvider: SettingsProvider
+    @Inject lateinit var eveningPresence: EveningPresence
 
     private enum class Stage { CHOOSE, BREATHING }
 
@@ -60,10 +63,11 @@ class EveningSitLockActivity : ComponentActivity() {
                 var requiredSeconds by remember { mutableIntStateOf(0) }
                 var satSeconds by remember { mutableIntStateOf(0) }
                 var loaded by remember { mutableStateOf(false) }
+                var settings by remember { mutableStateOf(AnchorSettings()) }
 
                 // Re-read after every sit: enough breathing for the day ends the lock.
                 suspend fun refresh() {
-                    val settings = settingsProvider()
+                    settings = settingsProvider()
                     satSeconds = eveningSitGate.satSecondsToday(settings)
                     requiredSeconds = EveningSit.requiredSeconds(settings)
                     loaded = true
@@ -75,10 +79,19 @@ class EveningSitLockActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) { refresh() }
 
-                BackHandler(enabled = true) {
-                    // Back never leaves. Mid-sit it only returns to the choice.
-                    if (stage == Stage.BREATHING) stage = Stage.CHOOSE
-                }
+                // Leaving home lifts the lock, but never in the middle of a sit.
+                LeaveWhenAway(
+                    enabled = stage == Stage.CHOOSE,
+                    isAway = { eveningPresence.isAway(settingsProvider()) },
+                    onAway = {
+                        enforcer.end()
+                        leaveToHome(this@EveningSitLockActivity)
+                    },
+                )
+
+                // Back never leaves. Mid-sit the sit's own handler stops it
+                // early, keeping what was sat, and returns to the choice.
+                BackHandler(enabled = true) { }
 
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
                     Column(
@@ -99,12 +112,14 @@ class EveningSitLockActivity : ComponentActivity() {
                                 selected = minutes,
                                 onSelect = { minutes = it },
                                 onStart = { stage = Stage.BREATHING },
-                                hint = "Breathe in for four, hold for two, out for six. Shorter sits add up; " +
+                                hint = "${BreathingGuide.describe(settings.breathPattern)} Shorter sits add up; " +
                                     "the dialer and messages still work.",
                             )
 
                             Stage.BREATHING -> BreathingSit(
                                 minutes = minutes,
+                                pattern = settings.breathPattern,
+                                vibrations = settings.breathVibrations,
                                 onFinished = { sat ->
                                     record(sat) { lifecycleScope.launch { refresh(); stage = Stage.CHOOSE } }
                                 },
@@ -131,10 +146,10 @@ class EveningSitLockActivity : ComponentActivity() {
         }
     }
 
-    /** Never let the system pause us into the background silently. */
+    /** Never let the system pause us into the background silently, but let the screen sleep. */
     override fun onPause() {
         super.onPause()
-        if (enforcer.isActive && !isFinishing) {
+        if (LockRelaunch.shouldReassert(enforcer.isActive, isFinishing, LockRelaunch.screenOn(this))) {
             enforcer.reassert()
         }
     }

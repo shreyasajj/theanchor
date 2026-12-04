@@ -29,9 +29,12 @@ jobs:
     with:
       java-version: "25"
       android-sdk-packages: platforms;android-37.0 build-tools;37.0.0
-      # The Android Gradle plugin's JaCoCo report (enableUnitTestCoverage on the debug build
-      # type), written to app/build/reports/coverage/test/debug/report.xml.
-      unit: :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+      # Each level runs its own tests (-PtestLevel, see app/build.gradle.kts) and writes JaCoCo
+      # coverage, Robolectric included and generated code left out, to
+      # app/build/reports/jacoco/jacocoDebugUnitTestReport/. The report merges the three.
+      unit: -PtestLevel=unit :app:testDebugUnitTest :app:jacocoDebugUnitTestReport
+      component: -PtestLevel=component :app:testDebugUnitTest :app:jacocoDebugUnitTestReport
+      integration: -PtestLevel=integration :app:testDebugUnitTest :app:jacocoDebugUnitTestReport
       lint: |
         android lint: ./gradlew :app:lintDebug
 
@@ -44,8 +47,8 @@ jobs:
     uses: shreyasajj/ci/.github/workflows/report.yml@latest
     with:
       needs: ${{ toJSON(needs) }}
-      # Turn the 100% standard into a gate once the repository reaches it:
-      # gates: combined=100
+      # Every line is covered across the three levels; keep it that way.
+      gates: combined=100
 
   version:
     needs: report

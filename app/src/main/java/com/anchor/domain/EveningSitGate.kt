@@ -1,6 +1,5 @@
 package com.anchor.domain
 
-import com.anchor.data.db.Phase
 import com.anchor.data.ha.KillSwitch
 import com.anchor.data.ha.Presence
 import com.anchor.data.settings.AnchorSettings
@@ -33,7 +32,7 @@ object EveningSit {
 class EveningSitGate @Inject constructor(
     private val settingsProvider: SettingsProvider,
     private val meditationDao: MeditationSessionDao,
-    private val presence: PresenceResolver,
+    private val presence: EveningPresence,
     private val killSwitch: KillSwitch,
     private val anchorDate: AnchorDate,
 ) {
@@ -54,7 +53,7 @@ class EveningSitGate @Inject constructor(
         if (killSwitch.blockingDisabled(settings)) return SitDecision.Skip(SkipReason.OVERRIDE_ACTIVE)
 
         val lock = SitDecision.Lock(EveningSit.requiredSeconds(settings), sat)
-        return when (presence.resolve(settings, Phase.EVENING)) {
+        return when (presence.resolve(settings)) {
             Presence.IN_SCOPE -> lock
             Presence.OUT_OF_SCOPE -> SitDecision.Skip(SkipReason.NOT_IN_SCOPE)
             Presence.UNKNOWN ->

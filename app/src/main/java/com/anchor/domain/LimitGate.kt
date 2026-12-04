@@ -34,7 +34,15 @@ data class LimitUsage(
 )
 
 sealed interface LimitDecision {
+    /** No limit applies to the app right now. */
     data object Allow : LimitDecision
+
+    /**
+     * Back inside an open the user was already let into: still in front, or
+     * returning within its session or grace. Nothing is asked, not even the
+     * evening's delay; that was paid on the way in.
+     */
+    data object Inside : LimitDecision
 
     /**
      * The app has a limit, but it is off right now: the kill switch is on,
@@ -49,10 +57,13 @@ sealed interface LimitDecision {
      * zero, a plain question with Continue available at once. Every launch
      * of a limited app that is not a rejoin and not blocked is asked.
      */
-    data class Pause(val seconds: Int) : LimitDecision
+    data class Pause(val seconds: Int) : LimitDecision, SessionEnd
 
-    data class Blocked(val reason: LimitReason, val resetsAtMillis: Long) : LimitDecision
+    data class Blocked(val reason: LimitReason, val resetsAtMillis: Long) : LimitDecision, SessionEnd
 }
+
+/** What can follow a session's end: asked again, or blocked. Never simply let in. */
+sealed interface SessionEnd
 
 /**
  * Where the limits come from. The accessibility service asks on every
@@ -130,7 +141,7 @@ class LimitGate @Inject constructor(
                     return LimitDecision.Blocked(LimitReason.DAILY_TIME, nextReset)
                 }
             }
-            return LimitDecision.Allow
+            return LimitDecision.Inside
         }
 
         // 1. The daily budget: the longest wait, so it is reported first.
@@ -176,7 +187,7 @@ class LimitGate @Inject constructor(
      * new open cannot happen: the budget is spent, or a cooldown applies.
      * Also what an early lock does: it is the session ending by hand.
      */
-    suspend fun afterSessionCap(packageName: String): LimitDecision {
+    suspend fun afterSessionCap(packageName: String): SessionEnd {
         val now = anchorDate.nowMillis()
         val limit = limitFor(packageName)?.takeIf { it.isActive }
             ?: return LimitDecision.Pause(0)

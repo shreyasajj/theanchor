@@ -1,5 +1,13 @@
 package com.anchor.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.anchor.data.update.AppUpdater
+import com.anchor.data.update.InstalledBuild
+import com.anchor.service.UpdateWorker
+import com.anchor.ui.lock.rememberBreathHaptics
+import com.anchor.ui.settings.sections.UpdatesUi
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -9,15 +17,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -74,6 +80,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var scheduler: MorningAlarmScheduler
     @Inject lateinit var installedApps: InstalledAppsRepository
     @Inject lateinit var phoneLocation: PhoneLocationSource
+    @Inject lateinit var appUpdater: AppUpdater
+    @Inject lateinit var installedBuild: InstalledBuild
 
     /** The place waiting on a location permission answer; lost on recreation, which only means tapping again. */
     private var pendingPlace: PlaceTarget? = null
@@ -84,6 +92,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AnchorForegroundService.start(this)
         rescheduleMorningAlarm()
+        runCatching { UpdateWorker.schedule(this) }
 
         // Locals, not fields: the ViewModels outlive this Activity across a
         // rotation, and a lambda that read a field would keep it alive.
@@ -196,15 +205,16 @@ class MainActivity : ComponentActivity() {
                         val state by dashboardViewModel.state.collectAsState()
                         // Refresh on every return to the foreground, then keep
                         // the usage figures current while the screen is up.
-                        val lifecycle = LocalLifecycleOwner.current.lifecycle
-                        LaunchedEffect(lifecycle) {
-                            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                dashboardViewModel.refresh()
+                        val ticker = rememberCoroutineScope()
+                        LifecycleResumeEffect(Unit) {
+                            dashboardViewModel.refresh()
+                            val ticks = ticker.launch {
                                 while (true) {
                                     delay(DASHBOARD_TICK_MILLIS)
                                     dashboardViewModel.tick()
                                 }
                             }
+                            onPauseOrDispose { ticks.cancel() }
                         }
                         DashboardScreen(
                             state = state,
@@ -239,7 +249,30 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("settings") {
+                        val haptics = rememberBreathHaptics()
+                        val updateStatus by appUpdater.status.collectAsState()
+                        // Re-read on return from the "install unknown apps" page.
+                        var canInstall by remember { mutableStateOf(packageManager.canRequestPackageInstalls()) }
+                        LifecycleResumeEffect(Unit) {
+                            canInstall = packageManager.canRequestPackageInstalls()
+                            onPauseOrDispose { }
+                        }
                         SettingsScreen(
+                            onPreviewVibration = haptics::preview,
+                            updates = UpdatesUi(
+                                installedVersion = installedBuild.versionName,
+                                status = updateStatus,
+                                canInstall = canInstall,
+                                onCheckNow = { UpdateWorker.checkNow(this@MainActivity) },
+                                onAllowInstalls = {
+                                    startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:$packageName"),
+                                        )
+                                    )
+                                },
+                            ),
                             viewModel = settingsViewModel,
                             installedApps = installedApps,
                             onPickExportFolder = { folderPicker.launch(null) },

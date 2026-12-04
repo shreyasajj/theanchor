@@ -117,4 +117,11 @@ class MarkdownExporterTest {
 
         assertThat(result.content).isEqualTo(store.files["2026-09-09.md"])
     }
+
+    @Test
+    fun `a phase with nothing answered writes nothing`() = runTest {
+        val store = FakeStore()
+        val result = exporter(store).export(DailyLog(date = "2026-09-09"), questions, Phase.MORNING, "content://tree")
+        assertThat(result).isInstanceOf(ExportResult.Failed::class.java)
+    }
 }

@@ -43,7 +43,7 @@ fun HomeAssistantSection(
                 formatRoomList(settings.morningHomeStates),
                 "home, Bedroom, Office",
             ) { onSetHomeStates(Phase.MORNING, it) }
-            LocationMode.SPECIFIC_ROOMS -> {
+            else -> {
                 TextSetting(
                     "Allowed rooms (comma-separated)",
                     formatRoomList(settings.morningAllowedRooms),
@@ -63,7 +63,7 @@ fun HomeAssistantSection(
                 formatRoomList(settings.eveningHomeStates),
                 "home, Bedroom, Living Room",
             ) { onSetHomeStates(Phase.EVENING, it) }
-            LocationMode.SPECIFIC_ROOMS -> TextSetting(
+            else -> TextSetting(
                 "Restricted rooms (comma-separated)",
                 formatRoomList(settings.eveningAllowedRooms),
                 "Bedroom, Living Room",

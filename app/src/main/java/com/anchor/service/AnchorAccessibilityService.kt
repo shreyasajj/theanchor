@@ -11,7 +11,7 @@ import com.anchor.data.usage.AppLimit
 import com.anchor.domain.AnchorDate
 import com.anchor.domain.BedroomDecision
 import com.anchor.domain.BedroomGate
-import com.anchor.domain.BedroomQueries
+import com.anchor.domain.GateBedroomQueries
 import com.anchor.domain.BedroomWatcher
 import com.anchor.domain.EveningDecision
 import com.anchor.domain.EveningGate
@@ -78,7 +78,7 @@ object LimitRouting {
      * walk-through) is not an open, and treating it as one left the user
      * inside after the switch went off, never asked again.
      */
-    fun entersOpen(decision: LimitDecision): Boolean = decision is LimitDecision.Allow
+    fun entersOpen(decision: LimitDecision): Boolean = decision is LimitDecision.Allow || decision is LimitDecision.Inside
 }
 
 /** Whether the relock button belongs on screen for the app in front. */
@@ -197,8 +197,7 @@ class AnchorAccessibilityService : AccessibilityService() {
                 scope.launch {
                     // The session is over: ask again, with the pause. Unless a
                     // new open cannot happen, in which case say why.
-                    SessionEndScreens.intentFor(this@AnchorAccessibilityService, limitGate, packageName)
-                        ?.let { startActivity(it) }
+                    startActivity(SessionEndScreens.intentFor(this@AnchorAccessibilityService, limitGate, packageName))
                 }
             },
         )
@@ -207,11 +206,7 @@ class AnchorAccessibilityService : AccessibilityService() {
     private val bedroomWatcher by lazy {
         BedroomWatcher(
             scope = scope,
-            queries = object : BedroomQueries {
-                override suspend fun watches(packageName: String) = bedroomGate.watches(packageName)
-                override suspend fun isInForeground(packageName: String) = limitGate.isPackageInForeground(packageName)
-                override suspend fun decide(packageName: String) = bedroomGate.decide(packageName)
-            },
+            queries = GateBedroomQueries(bedroomGate, limitGate),
             onBlocked = { packageName, decision -> showBedroomBlock(packageName, decision) },
         )
     }

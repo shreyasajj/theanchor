@@ -1,7 +1,6 @@
 package com.anchor.domain
 
 import com.anchor.data.db.DailyLogDao
-import com.anchor.data.db.Phase
 import com.anchor.data.ha.KillSwitch
 import com.anchor.data.ha.Presence
 import com.anchor.data.settings.AnchorSettings
@@ -24,7 +23,7 @@ sealed interface EveningDecision {
 class EveningGate @Inject constructor(
     private val settingsProvider: SettingsProvider,
     private val dailyLogDao: DailyLogDao,
-    private val presence: PresenceResolver,
+    private val presence: EveningPresence,
     private val killSwitch: KillSwitch,
     private val anchorDate: AnchorDate,
 ) {
@@ -70,7 +69,7 @@ class EveningGate @Inject constructor(
             return EveningDecision.Allow(SkipReason.OVERRIDE_ACTIVE)
         }
 
-        return when (presence.resolve(settings, Phase.EVENING)) {
+        return when (presence.resolve(settings)) {
             Presence.IN_SCOPE -> EveningDecision.Strict
             // A confirmed "away" always gets the lighter treatment.
             Presence.OUT_OF_SCOPE -> EveningDecision.SimpleDelay

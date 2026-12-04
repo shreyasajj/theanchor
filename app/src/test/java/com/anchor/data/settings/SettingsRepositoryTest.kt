@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import com.anchor.data.export.NoteFormat
@@ -205,5 +206,40 @@ class SettingsRepositoryTest {
     fun `an emptied bedroom room list stays empty`() = runTest {
         repo.update { it.copy(bedroomRooms = emptyList()) }
         assertThat(repo.current().bedroomRooms).isEmpty()
+    }
+
+    @Test
+    fun `breathing and update choices round-trip`() = runTest {
+        val custom = com.anchor.domain.BreathPattern(3, 1, 7, 2)
+        val vibrations = com.anchor.domain.BreathVibrations(
+            inhale = com.anchor.domain.VibrationStyle.HUM,
+            hold = com.anchor.domain.VibrationStyle.PULSE,
+            exhale = com.anchor.domain.VibrationStyle.SWELL_DOWN,
+        )
+        repo.update {
+            it.copy(
+                breathPreset = com.anchor.domain.BreathPreset.CUSTOM,
+                customBreath = custom,
+                breathVibrations = vibrations,
+                autoUpdate = false,
+            )
+        }
+        val s = repo.current()
+        assertThat(s.breathPreset).isEqualTo(com.anchor.domain.BreathPreset.CUSTOM)
+        assertThat(s.customBreath).isEqualTo(custom)
+        assertThat(s.breathVibrations).isEqualTo(vibrations)
+        assertThat(s.autoUpdate).isFalse()
+    }
+
+    @Test
+    fun `a stored name this build does not know falls back to the default`() = runTest {
+        store.edit {
+            it[androidx.datastore.preferences.core.stringPreferencesKey("breath_preset")] = "SQUARE"
+            it[androidx.datastore.preferences.core.stringPreferencesKey("vibrate_in")] = "THUNDER"
+        }
+        val s = repo.current()
+        assertThat(s.breathPreset).isEqualTo(com.anchor.domain.BreathPreset.CALM)
+        assertThat(s.breathVibrations).isEqualTo(com.anchor.domain.BreathVibrations())
+        assertThat(s.autoUpdate).isTrue()
     }
 }

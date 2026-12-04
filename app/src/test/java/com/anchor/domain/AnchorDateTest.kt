@@ -58,4 +58,14 @@ class AnchorDateTest {
         val date = anchorDateAt("2026-10-01T08:00:00Z")
         assertThat(date.eveningAnchorDate(eveningEndMinute = 5 * 60)).isEqualTo("2026-09-30")
     }
+
+    @Test
+    fun `a window over midnight starts yesterday after midnight, and ends tomorrow before it`() {
+        // 01:00 local, inside 22:00-02:00: it began at 22:00 the day before.
+        val early = anchorDateAt("2026-09-10T08:00:00Z")
+        assertThat(early.windowStartMillis(22 * 60, 2 * 60)).isEqualTo(Instant.parse("2026-09-10T05:00:00Z").toEpochMilli())
+        // 23:00 local: it ends at 02:00 the next day.
+        val late = anchorDateAt("2026-09-10T06:00:00Z")
+        assertThat(late.windowEndMillis(22 * 60, 2 * 60)).isEqualTo(Instant.parse("2026-09-10T09:00:00Z").toEpochMilli())
+    }
 }

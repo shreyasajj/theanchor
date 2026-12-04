@@ -11,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import com.anchor.data.db.CustomQuestionDao
 import com.anchor.data.db.Phase
+import com.anchor.data.settings.SettingsProvider
+import com.anchor.domain.EveningPresence
 import com.anchor.domain.SubmitCheckIn
 import com.anchor.ui.theme.AnchorTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,6 +32,8 @@ class EveningLockActivity : ComponentActivity() {
 
     @Inject lateinit var questionDao: CustomQuestionDao
     @Inject lateinit var submitCheckIn: SubmitCheckIn
+    @Inject lateinit var settingsProvider: SettingsProvider
+    @Inject lateinit var eveningPresence: EveningPresence
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +61,14 @@ class EveningLockActivity : ComponentActivity() {
                         finish()
                     }
                 }
+
+                // Leaving home takes the questions away, unless you have
+                // started answering.
+                LeaveWhenAway(
+                    enabled = state.answers.values.all { it.isBlank() } && !state.submitted,
+                    isAway = { eveningPresence.isAway(settingsProvider()) },
+                    onAway = { leaveToHome(this@EveningLockActivity) },
+                )
 
                 LockScreen(
                     eyebrow = "Evening anchor",

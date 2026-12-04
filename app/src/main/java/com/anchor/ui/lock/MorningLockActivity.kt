@@ -34,8 +34,9 @@ class MorningLockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Shown over the keyguard, but never wakes the screen: the alarm
+        // fires at dawn, and the lock waits until the phone is picked up.
         setShowWhenLocked(true)
-        setTurnScreenOn(true)
 
         val viewModel = ViewModelProvider(
             this,
@@ -65,10 +66,10 @@ class MorningLockActivity : ComponentActivity() {
         }
     }
 
-    /** Never let the system pause us into the background silently. */
+    /** Never let the system pause us into the background silently, but let the screen sleep. */
     override fun onPause() {
         super.onPause()
-        if (enforcer.isActive && !isFinishing) {
+        if (LockRelaunch.shouldReassert(enforcer.isActive, isFinishing, LockRelaunch.screenOn(this))) {
             enforcer.reassert()
         }
     }

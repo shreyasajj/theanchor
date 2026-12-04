@@ -118,10 +118,6 @@ data class AppLimit(
         return TimeWindow.overlaps(windowStartMinute!!, windowEndMinute!!, other.windowStartMinute!!, other.windowEndMinute!!)
     }
 
-    /** A blank slate for the picker: every app it lists must be free at these times. */
-    fun clashesWith(other: AppLimit): Boolean =
-        other.id != id && other.packages.any { it in packages } && overlapsInTime(other)
-
     companion object {
         /** What every limit's [subject] starts with; a bare package name never does. */
         const val SUBJECT_PREFIX = "limit:"

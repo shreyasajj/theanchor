@@ -2,6 +2,8 @@ package com.anchor.di
 
 import com.anchor.domain.AccessibilityLockdownEnforcer
 import com.anchor.domain.LockdownEnforcer
+import com.anchor.domain.EveningRecheck
+import com.anchor.service.MorningAlarmScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,9 +16,12 @@ import javax.inject.Singleton
  */
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class EnforcerModule {
+interface EnforcerModule {
 
     @Binds
     @Singleton
-    abstract fun bindLockdownEnforcer(impl: AccessibilityLockdownEnforcer): LockdownEnforcer
+    fun bindLockdownEnforcer(impl: AccessibilityLockdownEnforcer): LockdownEnforcer
+
+    @Binds
+    fun bindEveningRecheck(impl: MorningAlarmScheduler): EveningRecheck
 }
