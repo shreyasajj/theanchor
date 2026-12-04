@@ -1,22 +1,22 @@
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
-ksp = "2.3.12"
+ksp = "2.3.14"
 hilt = "2.60.1"
 room = "2.8.5"
 composeBom = "2024.09.03"
 lifecycle = "2.8.6"
-retrofit = "2.11.0"
-okhttp = "4.12.0"
-serialization = "1.7.3"
-datastore = "1.1.1"
-documentfile = "1.0.1"
-robolectric = "4.17"
-turbine = "1.1.0"
-truth = "1.4.4"
-coroutines = "1.9.0"
+retrofit = "3.0.0"
+okhttp = "5.5.1"
+serialization = "1.13.0"
+datastore = "1.3.0"
+documentfile = "1.1.0"
+robolectric = "4.18.1"
+turbine = "1.2.1"
+truth = "1.4.5"
+coroutines = "1.11.0"
 # Build-classpath floors for libraries AGP pulls in; see the root build.gradle.kts.
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.13.1" }
@@ -29,7 +29,7 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-extended" }
-navigation-compose = { module = "androidx.navigation:navigation-compose", version = "2.8.2" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version = "2.10.2" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
@@ -58,7 +58,7 @@ buildscript-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref =
 buildscript-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
 buildscript-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
 buildscript-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
-buildscript-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.20.0" }
+buildscript-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.22.0" }
 buildscript-httpclient = { module = "org.apache.httpcomponents:httpclient", version = "4.5.14" }
 
 [plugins]
