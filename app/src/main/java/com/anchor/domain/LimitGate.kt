@@ -34,7 +34,15 @@ data class LimitUsage(
 )
 
 sealed interface LimitDecision {
+    /** No limit applies to the app right now. */
     data object Allow : LimitDecision
+
+    /**
+     * Back inside an open the user was already let into: still in front, or
+     * returning within its session or grace. Nothing is asked, not even the
+     * evening's delay; that was paid on the way in.
+     */
+    data object Inside : LimitDecision
 
     /**
      * The app has a limit, but it is off right now: the kill switch is on,
@@ -133,7 +141,7 @@ class LimitGate @Inject constructor(
                     return LimitDecision.Blocked(LimitReason.DAILY_TIME, nextReset)
                 }
             }
-            return LimitDecision.Allow
+            return LimitDecision.Inside
         }
 
         // 1. The daily budget: the longest wait, so it is reported first.

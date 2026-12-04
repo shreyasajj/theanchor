@@ -107,9 +107,14 @@ object PauseCoalescing {
         return maxOf(eveningSeconds, limitSeconds)
     }
 
-    /** Whether either gate wants the screen at all; a zero-second limit pause still asks. */
+    /**
+     * Whether either gate wants the screen at all; a zero-second limit pause
+     * still asks. The evening delay is for getting in, not for coming back:
+     * inside an open the user was let into, it stands aside, or every return
+     * from the home screen inside a paid-for session cost another wait.
+     */
     fun wanted(evening: EveningDecision, limit: LimitDecision): Boolean =
-        evening is EveningDecision.SimpleDelay || limit is LimitDecision.Pause
+        (evening is EveningDecision.SimpleDelay && limit !is LimitDecision.Inside) || limit is LimitDecision.Pause
 }
 
 /**

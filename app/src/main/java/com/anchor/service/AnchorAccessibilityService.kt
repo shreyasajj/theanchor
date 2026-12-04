@@ -78,7 +78,7 @@ object LimitRouting {
      * walk-through) is not an open, and treating it as one left the user
      * inside after the switch went off, never asked again.
      */
-    fun entersOpen(decision: LimitDecision): Boolean = decision is LimitDecision.Allow
+    fun entersOpen(decision: LimitDecision): Boolean = decision is LimitDecision.Allow || decision is LimitDecision.Inside
 }
 
 /** Whether the relock button belongs on screen for the app in front. */

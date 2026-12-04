@@ -249,7 +249,7 @@ class LimitGateTest {
         opened(s, 600)
         val events = listOf(fg(10), bg(15), fg(600))
         PauseLedger.enter(s)
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -261,7 +261,7 @@ class LimitGateTest {
         PauseLedger.onForeground("com.google.android.apps.messaging", clock.millis() - 20_000)
         PauseLedger.onForeground(s, clock.millis())
         val events = listOf(fg(10), bg(15), fg(600))
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -434,7 +434,7 @@ class LimitGateTest {
         PauseLedger.complete(subject, clock.millis())
 
         val events = listOf(fg(100), bg(110), fg(655), bg(658))
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     // --- What counts as an open worth rejoining ---
@@ -467,7 +467,7 @@ class LimitGateTest {
             UsageEvent(app, UsageEvent.Type.FOREGROUND, justNow - 9_800),
             UsageEvent(app, UsageEvent.Type.BACKGROUND, justNow - 500),
         )
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -490,7 +490,7 @@ class LimitGateTest {
         // 10-min sessions, 30-min cooldown. Opened at 655, left at 658, now 660.
         val s = limit(AppLimit(app, sessionMinutes = 10, cooldownMinutes = 30))
         opened(s, 655)
-        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -500,7 +500,7 @@ class LimitGateTest {
         opened(s, 655)
         // One open already spent at 100; the current one began at 655.
         val events = listOf(fg(100), bg(110), fg(655), bg(658))
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -509,7 +509,7 @@ class LimitGateTest {
         // seven minutes of the session left: the same open, straight in.
         val s = limit(AppLimit(app, sessionMinutes = 10, preOpenDelaySeconds = 30))
         opened(s, 655)
-        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -540,14 +540,14 @@ class LimitGateTest {
         opened(s, 652)
         // In for two minutes, out for six, back at 660 inside the session.
         val events = listOf(fg(652), bg(654))
-        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = events).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
     fun `a rejoin with no pause configured just opens`() = runTest {
         val s = limit(AppLimit(app, sessionMinutes = 10))
         opened(s, 655)
-        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = listOf(fg(655), bg(658))).decide(app)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test
@@ -848,7 +848,7 @@ class LimitGateTest {
 
         // YouTube's session began at 655: switching to Instagram rejoins it.
         opened(s, 655)
-        assertThat(gate(events = listOf(fg(655), bg(658))).decide(instagram)).isEqualTo(LimitDecision.Allow)
+        assertThat(gate(events = listOf(fg(655), bg(658))).decide(instagram)).isEqualTo(LimitDecision.Inside)
     }
 
     @Test

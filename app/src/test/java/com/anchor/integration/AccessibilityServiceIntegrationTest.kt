@@ -277,6 +277,26 @@ class AccessibilityServiceIntegrationTest {
     }
 
     @Test
+    fun `in the evening, away from home, coming back inside a session is not made to wait again`() {
+        clock.at("2026-12-04T21:00")
+        configure { it.copy(blockedPackages = setOf(YOUTUBE)) }
+        val limit = limit { copy(sessionMinutes = 30) }
+        io { opens.insert(LimitOpen(subject = limit.subject, packageName = YOUTUBE, atMillis = clock.millis() - 60_000)) }
+        open(YOUTUBE)
+        assertThat(quiet()).isEmpty()
+
+        // A fresh open still waits once, the limit's pause and the evening's together.
+        io { opens.prune(Long.MAX_VALUE) }
+        PauseLedger.reset()
+        clock.plusSeconds(3_600)
+        open("com.android.launcher")
+        open(YOUTUBE)
+        val pause = nextScreen()
+        assertThat(pause.component?.className).isEqualTo(PauseActivity::class.java.name)
+        assertThat(pause.getIntExtra(PauseActivity.EXTRA_SECONDS, -1)).isEqualTo(5)
+    }
+
+    @Test
     fun `the evening sit is raised when it is still owed`() {
         clock.at("2026-12-04T21:00")
         configure { it.copy(eveningSitRequired = true, enforceWithoutHomeAssistant = true) }
