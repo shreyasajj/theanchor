@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    jacoco
 }
 
 /**
@@ -60,11 +61,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            // JaCoCo coverage of the unit tests, written by createDebugUnitTestCoverageReport
-            // to build/reports/coverage/test/debug/report.xml.
-            enableUnitTestCoverage = true
-        }
         release {
             // Personal sideload: keep stack traces readable, but ship a real
             // release build. Debug Compose is markedly slower to scroll.
@@ -82,6 +78,59 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
         }
+    }
+}
+
+// Unit-test coverage comes from the JaCoCo agent, not AGP's
+// enableUnitTestCoverage: AGP instruments the classes ahead of time, and the
+// coverage of every test run under Robolectric's sandbox class loader was
+// lost. The agent sees those classes, given includeNoLocationClasses, since
+// the sandbox loads them without a code source.
+jacoco { toolVersion = libs.versions.jacoco.get() }
+
+tasks.withType<Test>().configureEach {
+    extensions.configure(JacocoTaskExtension::class.java) {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+/**
+ * The unit-test coverage report CI gates on, at
+ * build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml.
+ * AGP's own report cannot leave anything out; this one drops the code that
+ * Hilt, Dagger, Room and the Compose compiler write for us, which no test of
+ * ours could or should cover.
+ */
+val coverageExclusions = listOf(
+    "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+    "**/Hilt_*.*", "**/*_HiltModules*.*", "**/*_HiltComponents*.*", "**/Dagger*.*",
+    "**/*_Factory*.*", "**/*_MembersInjector.*", "**/*_GeneratedInjector.*",
+    "**/*_Provide*Factory*.*", "**/*_ComponentTreeDeps*.*",
+    "hilt_aggregated_deps/**", "dagger/**",
+    "**/*_Impl*.*", "**/*Dao_Impl*.*",
+    "**/ComposableSingletons$*.*",
+)
+
+tasks.register<JacocoReport>("jacocoDebugUnitTestReport") {
+    group = "verification"
+    description = "Unit-test coverage of the debug build, without generated code."
+    dependsOn("testDebugUnitTest")
+    val build = layout.buildDirectory
+    executionData.setFrom(
+        build.file("jacoco/testDebugUnitTest.exec")
+    )
+    classDirectories.setFrom(
+        files(
+            build.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
+            build.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
+        ).asFileTree.matching { exclude(coverageExclusions) }
+    )
+    sourceDirectories.setFrom(files("src/main/java"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(false)
     }
 }
 

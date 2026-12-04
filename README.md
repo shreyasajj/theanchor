@@ -323,8 +323,8 @@ pinned to the emulator, so a phone plugged in over USB is never touched.
 
 CI runs on every push and pull request with the shared workflows from
 [shreyasajj/ci](https://github.com/shreyasajj/ci): unit tests with JaCoCo coverage
-(`./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport`), Android
-lint and CodeQL. Every push to `main` that passes is released as `vX.Y.Z` (the version
+(`./gradlew :app:testDebugUnitTest :app:jacocoDebugUnitTestReport`, generated code left
+out), Android lint and CodeQL. Every push to `main` that passes is released as `vX.Y.Z` (the version
 follows the conventional commit messages) with both APKs attached; see
 [.github/workflows/ci.yml](.github/workflows/ci.yml).
 

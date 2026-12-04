@@ -15,6 +15,7 @@ robolectric = "4.18.1"
 turbine = "1.2.1"
 truth = "1.4.5"
 coroutines = "1.11.0"
+jacoco = "0.8.16"
 # Build-classpath floors for libraries AGP pulls in; see the root build.gradle.kts.
 bouncycastle = "1.87"
 

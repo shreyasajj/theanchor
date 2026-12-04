@@ -29,9 +29,9 @@ jobs:
     with:
       java-version: "25"
       android-sdk-packages: platforms;android-37.0 build-tools;37.0.0
-      # The Android Gradle plugin's JaCoCo report (enableUnitTestCoverage on the debug build
-      # type), written to app/build/reports/coverage/test/debug/report.xml.
-      unit: :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+      # JaCoCo over the unit tests, Robolectric ones included, without generated code; see
+      # jacocoDebugUnitTestReport in app/build.gradle.kts.
+      unit: :app:testDebugUnitTest :app:jacocoDebugUnitTestReport
       lint: |
         android lint: ./gradlew :app:lintDebug
 
