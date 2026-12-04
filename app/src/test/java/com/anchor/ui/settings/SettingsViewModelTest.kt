@@ -279,7 +279,8 @@ class SettingsViewModelTest {
         val vm = viewModel()
         vm.updateSettings { it.copy(eveningSitRequired = true) }
         awaitUntil { repo.current().eveningSitRequired }
-        assertThat(rescheduleCount).isEqualTo(1)
+        // The callback runs after the write lands, so wait for it too.
+        awaitUntil { rescheduleCount == 1 }
     }
 
     // --- Summary copy ---

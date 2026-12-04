@@ -2,6 +2,9 @@ package com.anchor.data.settings
 
 import com.anchor.data.export.NoteFormat
 import com.anchor.data.location.SavedPlace
+import com.anchor.domain.BreathPattern
+import com.anchor.domain.BreathPreset
+import com.anchor.domain.BreathVibrations
 
 enum class LocationMode { AT_HOME, SPECIFIC_ROOMS }
 
@@ -134,6 +137,18 @@ data class AnchorSettings(
     val eveningSitRequired: Boolean = false,
     val eveningSitMinutes: Int = 5,
 
+    // --- Breathing ---
+    /** Which pattern every guided sit follows. */
+    val breathPreset: BreathPreset = BreathPreset.CALM,
+    /** The seconds used when [breathPreset] is CUSTOM. */
+    val customBreath: BreathPattern = BreathPattern(),
+    /** What each phase of the breath feels like in the hand. */
+    val breathVibrations: BreathVibrations = BreathVibrations(),
+
+    // --- Updates ---
+    /** Check GitHub for a newer release and install it unattended. */
+    val autoUpdate: Boolean = true,
+
     // --- Remote kill switch ---
     val killSwitchEnabled: Boolean = false,
     val killSwitchEntityId: String = "",
@@ -164,6 +179,10 @@ data class AnchorSettings(
             locationSource == LocationSource.PHONE -> PresenceSource.PHONE_HOME
             else -> PresenceSource.HOME_ASSISTANT
         }
+
+    /** The pattern a sit follows: the preset's, or the custom one. */
+    val breathPattern: BreathPattern
+        get() = if (breathPreset == BreathPreset.CUSTOM) customBreath.clamped() else breathPreset.pattern
 
     /** The current setup reads the phone's location, so it needs the permission. */
     val usesPhoneLocation: Boolean

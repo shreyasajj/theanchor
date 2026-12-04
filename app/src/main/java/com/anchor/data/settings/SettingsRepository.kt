@@ -9,6 +9,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.anchor.data.export.NoteFormat
 import com.anchor.data.location.SavedPlace
+import com.anchor.domain.BreathPattern
+import com.anchor.domain.BreathPreset
+import com.anchor.domain.BreathVibrations
 import com.anchor.domain.Streak
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -54,6 +57,15 @@ class SettingsRepository @Inject constructor(
         val EVENING_PROMPT = booleanPreferencesKey("evening_prompt_on_its_own")
         val EVENING_SIT_REQUIRED = booleanPreferencesKey("evening_sit_required")
         val EVENING_SIT_MINUTES = intPreferencesKey("evening_sit_minutes")
+        val BREATH_PRESET = stringPreferencesKey("breath_preset")
+        val BREATH_IN = intPreferencesKey("breath_in")
+        val BREATH_HOLD = intPreferencesKey("breath_hold")
+        val BREATH_OUT = intPreferencesKey("breath_out")
+        val BREATH_REST = intPreferencesKey("breath_rest")
+        val VIBRATE_IN = stringPreferencesKey("vibrate_in")
+        val VIBRATE_HOLD = stringPreferencesKey("vibrate_hold")
+        val VIBRATE_OUT = stringPreferencesKey("vibrate_out")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val KILL_ENABLED = booleanPreferencesKey("kill_enabled")
         val KILL_ENTITY = stringPreferencesKey("kill_entity")
         val KILL_STATE = stringPreferencesKey("kill_state")
@@ -106,6 +118,15 @@ class SettingsRepository @Inject constructor(
             prefs[Keys.EVENING_PROMPT] = next.eveningPromptOnItsOwn
             prefs[Keys.EVENING_SIT_REQUIRED] = next.eveningSitRequired
             prefs[Keys.EVENING_SIT_MINUTES] = next.eveningSitMinutes
+            prefs[Keys.BREATH_PRESET] = next.breathPreset.name
+            prefs[Keys.BREATH_IN] = next.customBreath.inhaleSeconds
+            prefs[Keys.BREATH_HOLD] = next.customBreath.holdSeconds
+            prefs[Keys.BREATH_OUT] = next.customBreath.exhaleSeconds
+            prefs[Keys.BREATH_REST] = next.customBreath.restSeconds
+            prefs[Keys.VIBRATE_IN] = next.breathVibrations.inhale.name
+            prefs[Keys.VIBRATE_HOLD] = next.breathVibrations.hold.name
+            prefs[Keys.VIBRATE_OUT] = next.breathVibrations.exhale.name
+            prefs[Keys.AUTO_UPDATE] = next.autoUpdate
             val streak = next.streakStartDay
             if (streak == null) prefs.remove(Keys.STREAK_START) else prefs[Keys.STREAK_START] = streak
             prefs[Keys.KILL_ENABLED] = next.killSwitchEnabled
@@ -191,6 +212,19 @@ class SettingsRepository @Inject constructor(
             eveningPromptOnItsOwn = this[Keys.EVENING_PROMPT] ?: d.eveningPromptOnItsOwn,
             eveningSitRequired = this[Keys.EVENING_SIT_REQUIRED] ?: d.eveningSitRequired,
             eveningSitMinutes = this[Keys.EVENING_SIT_MINUTES] ?: d.eveningSitMinutes,
+            breathPreset = this[Keys.BREATH_PRESET]?.toEnum(d.breathPreset) ?: d.breathPreset,
+            customBreath = BreathPattern(
+                inhaleSeconds = this[Keys.BREATH_IN] ?: d.customBreath.inhaleSeconds,
+                holdSeconds = this[Keys.BREATH_HOLD] ?: d.customBreath.holdSeconds,
+                exhaleSeconds = this[Keys.BREATH_OUT] ?: d.customBreath.exhaleSeconds,
+                restSeconds = this[Keys.BREATH_REST] ?: d.customBreath.restSeconds,
+            ),
+            breathVibrations = BreathVibrations(
+                inhale = this[Keys.VIBRATE_IN]?.toEnum(d.breathVibrations.inhale) ?: d.breathVibrations.inhale,
+                hold = this[Keys.VIBRATE_HOLD]?.toEnum(d.breathVibrations.hold) ?: d.breathVibrations.hold,
+                exhale = this[Keys.VIBRATE_OUT]?.toEnum(d.breathVibrations.exhale) ?: d.breathVibrations.exhale,
+            ),
+            autoUpdate = this[Keys.AUTO_UPDATE] ?: d.autoUpdate,
             killSwitchEnabled = this[Keys.KILL_ENABLED] ?: d.killSwitchEnabled,
             killSwitchEntityId = this[Keys.KILL_ENTITY] ?: d.killSwitchEntityId,
             killSwitchOverrideState = this[Keys.KILL_STATE] ?: d.killSwitchOverrideState,
@@ -201,6 +235,10 @@ class SettingsRepository @Inject constructor(
             joplinToken = this[Keys.JOPLIN_TOKEN] ?: d.joplinToken,
         )
     }
+
+    /** A stored name from an older or newer build that no longer parses falls back. */
+    private inline fun <reified E : Enum<E>> String.toEnum(fallback: E): E =
+        enumValues<E>().firstOrNull { it.name == this } ?: fallback
 
     private fun String.toLocationMode(): LocationMode =
         runCatching { LocationMode.valueOf(this) }.getOrDefault(LocationMode.AT_HOME)

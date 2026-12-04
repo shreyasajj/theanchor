@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,11 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import com.anchor.data.settings.AnchorSettings
 import com.anchor.data.settings.SettingsRepository
 import com.anchor.data.usage.MeditationSession
 import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.di.ApplicationScope
 import com.anchor.domain.AnchorDate
+import com.anchor.domain.BreathingGuide
 import com.anchor.domain.LimitGate
 import com.anchor.domain.PauseLedger
 import com.anchor.ui.theme.AnchorTheme
@@ -75,6 +78,7 @@ class MeditationActivity : ComponentActivity() {
                 var stage by remember { mutableStateOf(Stage.CHOOSE) }
                 var minutes by remember { mutableStateOf(1) }
                 var satSeconds by remember { mutableStateOf(0) }
+                val settings by settingsRepository.settings.collectAsState(initial = AnchorSettings())
 
                 BackHandler(enabled = true) {
                     when (stage) {
@@ -101,10 +105,13 @@ class MeditationActivity : ComponentActivity() {
                                 onStart = { stage = Stage.BREATHING },
                                 skipLabel = "Not now",
                                 onSkip = { leave() },
+                                hint = "${BreathingGuide.describe(settings.breathPattern)} Follow the circle.",
                             )
 
                             Stage.BREATHING -> BreathingSit(
                                 minutes = minutes,
+                                pattern = settings.breathPattern,
+                                vibrations = settings.breathVibrations,
                                 onFinished = { sat ->
                                     satSeconds = sat
                                     record(sat)

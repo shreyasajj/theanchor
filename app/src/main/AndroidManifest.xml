@@ -30,6 +30,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <!-- Guided breathing follows each phase with a vibration. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Read the installed app list for the blocked-app and allowlist pickers. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
