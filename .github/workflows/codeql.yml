@@ -32,4 +32,4 @@ jobs:
       languages: '["java-kotlin", "actions"]'
       build-command: ./gradlew :app:assembleDebug
       java-version: "25"
-      android-sdk-packages: platforms;android-35 build-tools;35.0.0
+      android-sdk-packages: platforms;android-37.0 build-tools;37.0.0
