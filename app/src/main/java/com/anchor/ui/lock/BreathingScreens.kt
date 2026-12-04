@@ -1,6 +1,7 @@
 package com.anchor.ui.lock
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,8 +193,12 @@ fun BreathingSit(
         }
     }
 
+    // Back is the same as "That's enough": what was sat still counts.
+    val stopEarly = { onStopEarly((elapsed / 1000L).toInt()) }
+    BackHandler(enabled = !done, onBack = stopEarly)
+
     Spacer(Modifier.height(28.dp))
-    TextButton(onClick = { onStopEarly((elapsed / 1000L).toInt()) }) { Text("That's enough") }
+    TextButton(onClick = stopEarly) { Text("That's enough") }
 }
 
 @Composable

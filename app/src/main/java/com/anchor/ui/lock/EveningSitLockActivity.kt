@@ -77,10 +77,9 @@ class EveningSitLockActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) { refresh() }
 
-                BackHandler(enabled = true) {
-                    // Back never leaves. Mid-sit it only returns to the choice.
-                    if (stage == Stage.BREATHING) stage = Stage.CHOOSE
-                }
+                // Back never leaves. Mid-sit the sit's own handler stops it
+                // early, keeping what was sat, and returns to the choice.
+                BackHandler(enabled = true) { }
 
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
                     Column(

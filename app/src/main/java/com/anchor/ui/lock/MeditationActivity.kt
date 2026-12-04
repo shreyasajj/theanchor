@@ -80,14 +80,9 @@ class MeditationActivity : ComponentActivity() {
                 var satSeconds by remember { mutableStateOf(0) }
                 val settings by settingsRepository.settings.collectAsState(initial = AnchorSettings())
 
-                BackHandler(enabled = true) {
-                    when (stage) {
-                        Stage.CHOOSE -> leave()
-                        // Stopping early still counts for what was actually sat.
-                        Stage.BREATHING -> stage = Stage.DONE
-                        Stage.DONE -> leave()
-                    }
-                }
+                // Mid-sit, the sit's own back handler stops it early, which
+                // still counts what was sat. Before and after, back leaves.
+                BackHandler(enabled = stage != Stage.BREATHING) { leave() }
 
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
                     Column(
