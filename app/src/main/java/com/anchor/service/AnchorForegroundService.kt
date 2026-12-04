@@ -6,20 +6,24 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.anchor.R
 import com.anchor.data.ha.KillSwitch
 import com.anchor.data.ha.OverrideStatus
 import com.anchor.data.settings.SettingsRepository
+import com.anchor.domain.OverridePoller
 import com.anchor.ui.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -43,22 +47,35 @@ class AnchorForegroundService : Service() {
         observeOverride()
     }
 
+    /** Whether the screen is on, from the system's broadcasts. */
+    private val screenOn = MutableStateFlow(true)
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn.value = intent.action != Intent.ACTION_SCREEN_OFF
+        }
+    }
+
     /**
-     * Polls the kill switch for the *notification text only*. Blocking
-     * decisions never read this; they call KillSwitch themselves at the
-     * moment of blocking, as the spec requires.
+     * The kill switch, for the *notification text only*; see [OverridePoller]
+     * for when it is asked. Blocking decisions never read this; they call
+     * KillSwitch themselves at the moment of blocking, as the spec requires.
      */
-    private fun observeOverride() = scope.launch {
-        while (true) {
-            val settings = settingsRepository.current()
-            val status = if (settings.killSwitchEnabled) {
-                killSwitch.check(settings)
-            } else {
-                OverrideStatus.INACTIVE
+    private fun observeOverride() {
+        screenOn.value = getSystemService(PowerManager::class.java)?.isInteractive != false
+        registerReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+            RECEIVER_NOT_EXPORTED,
+        )
+        scope.launch {
+            OverridePoller.statuses(settingsRepository.settings, screenOn, killSwitch::check).collect { status ->
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, buildNotification(status))
             }
-            getSystemService(NotificationManager::class.java)
-                .notify(NOTIFICATION_ID, buildNotification(status))
-            delay(POLL_INTERVAL_MILLIS)
         }
     }
 
@@ -96,6 +113,7 @@ class AnchorForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenReceiver) }
         scope.cancel()
         super.onDestroy()
     }
@@ -103,7 +121,6 @@ class AnchorForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "anchor_status"
         private const val NOTIFICATION_ID = 4200
-        private const val POLL_INTERVAL_MILLIS = 60_000L
 
         fun start(context: Context) {
             runCatching {
