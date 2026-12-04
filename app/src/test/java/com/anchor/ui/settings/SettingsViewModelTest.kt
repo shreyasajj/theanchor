@@ -275,6 +275,48 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `a limit is edited, regrouped and deleted by id`() = runTest {
+        val vm = viewModel()
+        val ig = "com.instagram.android"
+        vm.createLimit(setOf(youtube))
+        vm.createLimit(setOf(ig, "com.tiktok"))
+        awaitUntil { db.appLimitDao().all().size == 2 }
+        val (yt, social) = db.appLimitDao().all()
+
+        vm.updateLimit(yt.id) { it.copy(dailyOpens = 4) }
+        awaitUntil { db.appLimitDao().findById(yt.id)?.dailyOpens == 4 }
+        // An id that is gone changes nothing.
+        vm.updateLimit(999) { it.copy(dailyOpens = 1) }
+        vm.setLimitPackages(999, setOf(youtube))
+
+        // Taking Instagram into YouTube's limit leaves TikTok on its own.
+        vm.setLimitPackages(yt.id, setOf(youtube, ig))
+        awaitUntil { db.appLimitDao().findById(social.id)?.packages == setOf("com.tiktok") }
+        assertThat(db.appLimitDao().findById(yt.id)!!.packages).containsExactly(youtube, ig)
+
+        vm.deleteLimit(social.id)
+        awaitUntil { db.appLimitDao().findById(social.id) == null }
+        assertThat(db.appLimitDao().all().single().dailyOpens).isEqualTo(4)
+    }
+
+    @Test
+    fun `the other phase's rooms and mode are set too`() = runTest {
+        val vm = viewModel()
+        vm.setRooms(Phase.MORNING, "Office")
+        awaitUntil { repo.current().morningAllowedRooms == listOf("Office") }
+        vm.setLocationMode(Phase.EVENING, LocationMode.SPECIFIC_ROOMS)
+        awaitUntil { repo.current().eveningLocationMode == LocationMode.SPECIFIC_ROOMS }
+    }
+
+    @Test
+    fun `without a location source, capturing a place explains it failed`() = runTest {
+        val vm = SettingsViewModel(repo, db.customQuestionDao(), db.appLimitDao(), onScheduleChanged = {})
+            .also { viewModels += it }
+        vm.capturePlace(PlaceTarget.HOME)
+        awaitUntil { vm.placeMessage.value == SettingsViewModel.CAPTURE_FAILED }
+    }
+
+    @Test
     fun `turning the evening sit on re-arms the alarms`() = runTest {
         val vm = viewModel()
         vm.updateSettings { it.copy(eveningSitRequired = true) }

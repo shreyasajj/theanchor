@@ -1,5 +1,7 @@
 package com.anchor.ui.lock
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -22,6 +24,7 @@ import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
@@ -71,6 +74,26 @@ class BreathingSitComponentTest {
         rule.onNodeWithText("Breathe out").assertExists()
         val out = haptics.played.last()
         assertThat(out.amplitudes.count { it > 0 }).isEqualTo(6)
+    }
+
+    /** The window as drawn now. The sit never goes idle, so this draws it directly. */
+    private fun frame(): IntArray {
+        val root = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bitmap))
+        return IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the circle is drawn, and grows as the breath comes in`() {
+        rule.setContent { BreathingSit(1, {}, {}, BreathPattern(4, 0, 4, 0), haptics = FakeHaptics()) }
+        advance(16)
+        val start = frame()
+        advance(3_000)
+        val later = frame()
+        assertThat(start.distinct().size).isGreaterThan(1)
+        assertThat(start).isNotEqualTo(later)
     }
 
     @Test

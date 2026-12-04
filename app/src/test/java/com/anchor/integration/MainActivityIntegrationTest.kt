@@ -20,7 +20,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.anchor.data.settings.EnforcementMode
 import com.anchor.data.settings.LocationSource
+import com.anchor.data.usage.AppLimit
+import com.anchor.data.usage.AppLimitDao
+import com.anchor.data.usage.LimitMode
+import com.anchor.data.usage.MeditationSession
+import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.data.settings.SettingsRepository
 import com.anchor.domain.LockdownState
 import com.anchor.testing.IntegrationTest
@@ -45,6 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 import javax.inject.Inject
 
 /**
@@ -63,6 +70,8 @@ class MainActivityIntegrationTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(hilt).around(compose)
 
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var limits: AppLimitDao
+    @Inject lateinit var sessions: MeditationSessionDao
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private lateinit var activity: MainActivity
@@ -93,9 +102,10 @@ class MainActivityIntegrationTest {
     }
 
     /** Waits for [text], scrolling the list to it once there is one to scroll. */
-    private fun settleOn(text: String) = settle {
-        runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, ignoreCase = true)) }
-        compose.onAllNodes(hasText(text, ignoreCase = true)).fetchSemanticsNodes().takeIf { it.isNotEmpty() }
+    private fun settleOn(text: String, substring: Boolean = false) = settle {
+        val matcher = hasText(text, substring = substring, ignoreCase = true)
+        runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher) }
+        compose.onAllNodes(matcher).fetchSemanticsNodes().takeIf { it.isNotEmpty() }
     }
 
     private fun update(change: (com.anchor.data.settings.AnchorSettings) -> com.anchor.data.settings.AnchorSettings) =
@@ -149,6 +159,29 @@ class MainActivityIntegrationTest {
 
         scrollTo("Sit now").performClick()
         assertThat(nextStarted()?.component?.className).isEqualTo(MeditationActivity::class.java.name)
+    }
+
+    @Test
+    fun `limits are listed by name or by their apps, and the day keeps itself current`() {
+        update { it.copy(enforcementMode = EnforcementMode.STREAK) }
+        runBlocking {
+            withContext(Dispatchers.Default) {
+                limits.upsert(AppLimit(name = "Video", packages = setOf("com.yt"), dailyOpens = 3,
+                    windowStartMinute = 14 * 60, windowEndMinute = 17 * 60))
+                limits.upsert(AppLimit(packages = setOf("com.a", "com.b", "com.c"), dailyOpens = 3))
+                limits.upsert(AppLimit(packages = setOf("com.x", "com.y"), dailyMinutes = 30, limitMode = LimitMode.TIME))
+            }
+        }
+        launch()
+        settleOn("Video, 14:00–17:00")
+        settleOn("com.a, com.b +1")
+        settleOn("com.x & com.y")
+        settleOn("streak", substring = true)
+
+        // A sit recorded elsewhere shows on the next tick, with no refresh.
+        runBlocking { withContext(Dispatchers.Default) { sessions.insert(MeditationSession(startedAtMillis = System.currentTimeMillis(), seconds = 120)) } }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+        settleOn("2 min over one sit")
     }
 
     @Test
