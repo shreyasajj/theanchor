@@ -168,6 +168,7 @@ dependencies {
 
     implementation(libs.datastore.preferences)
     implementation(libs.documentfile)
+    implementation(libs.work.runtime)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.serialization)
@@ -182,6 +183,7 @@ dependencies {
     testImplementation(libs.room.testing)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.work.testing)
 
     // AGP's lint tool (lint-gradle) resolves its own classpath, which the root
     // build.gradle.kts constraints don't reach, and it brings in versions with

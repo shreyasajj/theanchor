@@ -27,7 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.anchor.data.db.Phase
 import com.anchor.ui.components.Eyebrow
+import com.anchor.domain.VibrationStyle
 import com.anchor.ui.settings.sections.AppsSection
+import com.anchor.ui.settings.sections.BreathingSection
+import com.anchor.ui.settings.sections.UpdatesSection
+import com.anchor.ui.settings.sections.UpdatesUi
 import com.anchor.ui.settings.sections.EveningSection
 import com.anchor.ui.settings.sections.ExportSection
 import com.anchor.ui.settings.sections.HomeAssistantSection
@@ -43,6 +47,8 @@ fun SettingsScreen(
     onPickExportFolder: () -> Unit,
     onCapturePlace: (PlaceTarget) -> Unit,
     onBack: () -> Unit,
+    onPreviewVibration: (VibrationStyle) -> Unit = {},
+    updates: UpdatesUi? = null,
 ) {
     val settings by viewModel.settings.collectAsState()
     val morningQuestions by viewModel.morningQuestions.collectAsState()
@@ -79,6 +85,7 @@ fun SettingsScreen(
             item { Group("Rhythm") }
             item { ScheduleSection(settings, viewModel::updateSettings) }
             item { EveningSection(settings, viewModel::updateSettings) }
+            item { BreathingSection(settings, viewModel::updateSettings, onPreviewVibration) }
 
             item { Group("Apps") }
             item { AppsSection(
@@ -152,6 +159,11 @@ fun SettingsScreen(
                 onPickFolder = onPickExportFolder,
                 onChange = viewModel::updateSettings,
             ) }
+
+            if (updates != null) {
+                item { Group("App") }
+                item { UpdatesSection(settings, updates, viewModel::updateSettings) }
+            }
         }
     }
 }

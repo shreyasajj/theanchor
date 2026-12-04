@@ -16,6 +16,7 @@ turbine = "1.2.1"
 truth = "1.4.5"
 coroutines = "1.11.0"
 jacoco = "0.8.16"
+work = "2.11.2"
 # Build-classpath floors for libraries AGP pulls in; see the root build.gradle.kts.
 bouncycastle = "1.87"
 
@@ -38,6 +39,8 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 retrofit-serialization = { module = "com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter", version = "1.0.0" }

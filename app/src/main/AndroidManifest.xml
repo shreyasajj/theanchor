@@ -33,6 +33,11 @@
     <!-- Guided breathing follows each phase with a vibration. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Self-update from the GitHub releases. The second lets an update
+         install without a tap once this app installed the current version. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <!-- Read the installed app list for the blocked-app and allowlist pickers. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -158,7 +163,13 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- An update ends the process; this brings it back. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".service.InstallResultReceiver"
+            android:exported="false" />
     </application>
 </manifest>
