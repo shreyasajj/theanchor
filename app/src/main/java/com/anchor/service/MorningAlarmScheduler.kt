@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.anchor.data.settings.AnchorSettings
+import com.anchor.domain.EveningRecheck
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.Instant
@@ -35,7 +36,7 @@ object NextMorningAlarm {
 class MorningAlarmScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val clock: Clock,
-) {
+) : EveningRecheck {
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
     private fun pendingIntent(kind: String, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
@@ -55,12 +56,20 @@ class MorningAlarmScheduler @Inject constructor(
         }
     }
 
-    private fun arm(startMinute: Int, kind: String, requestCode: Int) {
-        val triggerAt = NextMorningAlarm.nextTriggerMillis(
+    /** The end of the arrival grace: ask the evening again then. */
+    override fun at(atMillis: Long) = armAt(atMillis, MorningAlarmReceiver.KIND_EVENING, ARRIVAL_REQUEST_CODE)
+
+    private fun arm(startMinute: Int, kind: String, requestCode: Int) = armAt(
+        NextMorningAlarm.nextTriggerMillis(
             nowMillis = clock.millis(),
             zone = clock.zone,
             morningStartMinute = startMinute,
-        )
+        ),
+        kind,
+        requestCode,
+    )
+
+    private fun armAt(triggerAt: Long, kind: String, requestCode: Int) {
         // setAlarmClock survives Doze, which setExactAndAllowWhileIdle does
         // not reliably do on all OEM builds.
         runCatching {
@@ -74,5 +83,6 @@ class MorningAlarmScheduler @Inject constructor(
     private companion object {
         const val MORNING_REQUEST_CODE = 4201
         const val EVENING_REQUEST_CODE = 4202
+        const val ARRIVAL_REQUEST_CODE = 4203
     }
 }

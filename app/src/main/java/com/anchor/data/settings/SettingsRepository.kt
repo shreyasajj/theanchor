@@ -57,6 +57,7 @@ class SettingsRepository @Inject constructor(
         val EVENING_PROMPT = booleanPreferencesKey("evening_prompt_on_its_own")
         val EVENING_SIT_REQUIRED = booleanPreferencesKey("evening_sit_required")
         val EVENING_SIT_MINUTES = intPreferencesKey("evening_sit_minutes")
+        val EVENING_ARRIVAL_GRACE = intPreferencesKey("evening_arrival_grace_minutes")
         val BREATH_PRESET = stringPreferencesKey("breath_preset")
         val BREATH_IN = intPreferencesKey("breath_in")
         val BREATH_HOLD = intPreferencesKey("breath_hold")
@@ -118,6 +119,7 @@ class SettingsRepository @Inject constructor(
             prefs[Keys.EVENING_PROMPT] = next.eveningPromptOnItsOwn
             prefs[Keys.EVENING_SIT_REQUIRED] = next.eveningSitRequired
             prefs[Keys.EVENING_SIT_MINUTES] = next.eveningSitMinutes
+            prefs[Keys.EVENING_ARRIVAL_GRACE] = next.eveningArrivalGraceMinutes
             prefs[Keys.BREATH_PRESET] = next.breathPreset.name
             prefs[Keys.BREATH_IN] = next.customBreath.inhaleSeconds
             prefs[Keys.BREATH_HOLD] = next.customBreath.holdSeconds
@@ -206,6 +208,7 @@ class SettingsRepository @Inject constructor(
             eveningPromptOnItsOwn = this[Keys.EVENING_PROMPT] ?: d.eveningPromptOnItsOwn,
             eveningSitRequired = this[Keys.EVENING_SIT_REQUIRED] ?: d.eveningSitRequired,
             eveningSitMinutes = this[Keys.EVENING_SIT_MINUTES] ?: d.eveningSitMinutes,
+            eveningArrivalGraceMinutes = this[Keys.EVENING_ARRIVAL_GRACE] ?: d.eveningArrivalGraceMinutes,
             breathPreset = this[Keys.BREATH_PRESET]?.toEnum(d.breathPreset) ?: d.breathPreset,
             customBreath = BreathPattern(
                 inhaleSeconds = this[Keys.BREATH_IN] ?: d.customBreath.inhaleSeconds,

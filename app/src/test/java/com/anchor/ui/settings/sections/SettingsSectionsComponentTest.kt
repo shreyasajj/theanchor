@@ -117,6 +117,12 @@ class SettingsSectionsComponentTest {
         assertThat(settings.eveningSitMinutes).isEqualTo(12)
         type("Minutes required", "0")
         assertThat(settings.eveningSitMinutes).isEqualTo(12)
+        type("Minutes at home first", "0")
+        assertThat(settings.eveningArrivalGraceMinutes).isEqualTo(0)
+        type("Minutes at home first", "")
+        assertThat(settings.eveningArrivalGraceMinutes).isEqualTo(0)
+        type("Minutes at home first", "15")
+        assertThat(settings.eveningArrivalGraceMinutes).isEqualTo(15)
     }
 
     @Test

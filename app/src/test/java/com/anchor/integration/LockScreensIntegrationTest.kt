@@ -1,6 +1,14 @@
 package com.anchor.integration
 
 import android.app.Application
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.Dispatcher
+import com.anchor.ui.lock.AWAY_CHECK_MILLIS
+import com.anchor.ui.lock.EveningLockActivity
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -382,6 +390,76 @@ class LockScreensIntegrationTest {
         started()
         scenario.moveToState(Lifecycle.State.STARTED)
         assertThat(started().single().component?.className).isEqualTo(EveningSitLockActivity::class.java.name)
+    }
+
+    // --- Leaving home in the evening ---
+
+    /** Home Assistant answering "away", with how often it was asked. */
+    private fun awayFromHome(): MockWebServer {
+        val server = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) =
+                    MockResponse().setBody("""{"entity_id":"device_tracker.phone","state":"not_home","attributes":{}}""")
+            }
+            start()
+        }
+        settle.read {
+            settings.update {
+                it.copy(
+                    haBaseUrl = server.url("/").toString(),
+                    haToken = "token",
+                    haDeviceTrackerEntityId = "device_tracker.phone",
+                    eveningSitRequired = true,
+                    eveningSitMinutes = 5,
+                )
+            }
+        }
+        return server
+    }
+
+    @Test
+    fun `leaving home lifts the evening sit, but not in the middle of a breath`() {
+        val server = awayFromHome()
+        enforcer.begin(LockKind.EVENING_SIT)
+        val scenario = ActivityScenario.launch(EveningSitLockActivity::class.java)
+        settle.on("Begin")
+
+        // Mid-breath nothing is asked.
+        click("3 min")
+        click("Begin")
+        settle.advance(AWAY_CHECK_MILLIS + 1_000)
+        assertThat(server.requestCount).isEqualTo(0)
+        assertThat(LockdownState.active).isTrue()
+
+        // Back at the choice, the next check finds you gone.
+        click("That's enough")
+        settle.on("Begin")
+        started()
+        settle.advance(AWAY_CHECK_MILLIS + 1_000)
+        settle.finishing(scenario)
+        assertThat(LockdownState.active).isFalse()
+        assertThat(started().any { it.hasCategory(Intent.CATEGORY_HOME) }).isTrue()
+        server.shutdown()
+    }
+
+    @Test
+    fun `leaving home takes the evening questions away, unless answering has begun`() {
+        val server = awayFromHome()
+        val scenario = ActivityScenario.launch<EveningLockActivity>(EveningLockActivity.unpromptedIntent(app))
+        settle.on("Three moments from today.")
+        settle.advance(AWAY_CHECK_MILLIS + 1_000)
+        settle.finishing(scenario)
+        assertThat(started().any { it.hasCategory(Intent.CATEGORY_HOME) }).isTrue()
+
+        val answering = ActivityScenario.launch<EveningLockActivity>(EveningLockActivity.unpromptedIntent(app))
+        settle.on("Three moments from today.")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Chose the restaurant")
+        val asked = server.requestCount
+        settle.advance(AWAY_CHECK_MILLIS + 1_000)
+        assertThat(server.requestCount).isEqualTo(asked)
+        answering.onActivity { assertThat(it.isFinishing).isFalse() }
+        answering.close()
+        server.shutdown()
     }
 
     @Test

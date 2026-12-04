@@ -54,6 +54,8 @@ class EveningSitGateTest {
         haDeviceTrackerEntityId = "device_tracker.pixel",
         eveningSitRequired = true,
         eveningSitMinutes = 5,
+        // The arrival grace has its own tests; here home counts at once.
+        eveningArrivalGraceMinutes = 0,
     )
 
     private fun gate(
@@ -66,7 +68,7 @@ class EveningSitGateTest {
         return EveningSitGate(
             settingsProvider = { settings },
             meditationDao = db.meditationSessionDao(),
-            presence = PresenceResolver(client, phone),
+            presence = EveningPresence(PresenceResolver(client, phone), AnchorDate(Clock.fixed(instant, zone))) { },
             killSwitch = KillSwitch(client),
             anchorDate = AnchorDate(Clock.fixed(instant, zone)),
         )

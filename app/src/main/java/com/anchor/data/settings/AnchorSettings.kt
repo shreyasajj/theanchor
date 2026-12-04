@@ -129,6 +129,13 @@ data class AnchorSettings(
      */
     val eveningPromptOnItsOwn: Boolean = false,
 
+    /**
+     * How long the evening waits after first finding you home before home
+     * counts: until then nothing is raised and a blocked app only waits.
+     * Zero asks the moment you are found home.
+     */
+    val eveningArrivalGraceMinutes: Int = 10,
+
     // --- Evening sit ---
     /**
      * Lock the phone during the evening window, when in scope, until the

@@ -2,6 +2,9 @@ package com.anchor.integration
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Application
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.Dispatcher
+import android.app.AlarmManager
 import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
 import android.content.Intent
@@ -289,11 +292,46 @@ class AccessibilityServiceIntegrationTest {
         io { opens.prune(Long.MAX_VALUE) }
         PauseLedger.reset()
         clock.plusSeconds(3_600)
+        // Each event is decided on its own coroutine: let the hop home land first.
         open("com.android.launcher")
+        quiet()
         open(YOUTUBE)
         val pause = nextScreen()
         assertThat(pause.component?.className).isEqualTo(PauseActivity::class.java.name)
         assertThat(pause.getIntExtra(PauseActivity.EXTRA_SECONDS, -1)).isEqualTo(5)
+    }
+
+    @Test
+    fun `just home in the evening, a blocked app only waits until the grace is over`() {
+        clock.at("2026-12-04T21:00")
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody("""{"entity_id":"device_tracker.phone","state":"home","attributes":{}}""")
+        }
+        configure {
+            it.copy(
+                blockedPackages = setOf(YOUTUBE),
+                eveningPromptOnItsOwn = true,
+                haBaseUrl = server.url("/").toString(),
+                haToken = "token",
+                haDeviceTrackerEntityId = "device_tracker.phone",
+            )
+        }
+        val arrived = clock.millis()
+        open(YOUTUBE)
+        val wait = nextScreen()
+        assertThat(wait.component?.className).isEqualTo(PauseActivity::class.java.name)
+        assertThat(wait.getIntExtra(PauseActivity.EXTRA_SECONDS, -1)).isEqualTo(5)
+        // The questions are asked when the grace ends, phone touched or not.
+        assertThat(app.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime)
+            .isEqualTo(arrived + 10 * 60_000L)
+
+        clock.plusSeconds(10 * 60)
+        PauseLedger.reset()
+        open("com.android.launcher")
+        quiet()
+        open(YOUTUBE)
+        assertThat(nextScreen().component?.className).isEqualTo(EveningLockActivity::class.java.name)
     }
 
     @Test

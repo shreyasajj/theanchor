@@ -64,6 +64,8 @@ class EveningGateTest {
         haToken = "t",
         haDeviceTrackerEntityId = "device_tracker.pixel",
         blockedPackages = setOf(youtube, "com.instagram.android"),
+        // The arrival grace has its own tests; here home counts at once.
+        eveningArrivalGraceMinutes = 0,
     )
 
     private fun gate(
@@ -77,7 +79,7 @@ class EveningGateTest {
         return EveningGate(
             settingsProvider = { settings },
             dailyLogDao = db.dailyLogDao(),
-            presence = PresenceResolver(client, phone),
+            presence = EveningPresence(PresenceResolver(client, phone), AnchorDate(clock)) { },
             killSwitch = KillSwitch(client),
             anchorDate = AnchorDate(clock),
         )

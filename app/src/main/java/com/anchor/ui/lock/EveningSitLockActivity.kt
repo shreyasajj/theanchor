@@ -26,6 +26,7 @@ import com.anchor.data.usage.MeditationSession
 import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.domain.AnchorDate
 import com.anchor.domain.BreathingGuide
+import com.anchor.domain.EveningPresence
 import com.anchor.domain.EveningSit
 import com.anchor.domain.EveningSitGate
 import com.anchor.domain.LockdownEnforcer
@@ -48,6 +49,7 @@ class EveningSitLockActivity : ComponentActivity() {
     @Inject lateinit var enforcer: LockdownEnforcer
     @Inject lateinit var eveningSitGate: EveningSitGate
     @Inject lateinit var settingsProvider: SettingsProvider
+    @Inject lateinit var eveningPresence: EveningPresence
 
     private enum class Stage { CHOOSE, BREATHING }
 
@@ -76,6 +78,16 @@ class EveningSitLockActivity : ComponentActivity() {
                 }
 
                 LaunchedEffect(Unit) { refresh() }
+
+                // Leaving home lifts the lock, but never in the middle of a sit.
+                LeaveWhenAway(
+                    enabled = stage == Stage.CHOOSE,
+                    isAway = { eveningPresence.isAway(settingsProvider()) },
+                    onAway = {
+                        enforcer.end()
+                        leaveToHome(this@EveningSitLockActivity)
+                    },
+                )
 
                 // Back never leaves. Mid-sit the sit's own handler stops it
                 // early, keeping what was sat, and returns to the choice.
