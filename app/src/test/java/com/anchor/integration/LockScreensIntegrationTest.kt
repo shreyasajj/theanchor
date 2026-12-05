@@ -504,7 +504,8 @@ class LockScreensIntegrationTest {
         assertThat(started().any { it.hasCategory(Intent.CATEGORY_HOME) }).isTrue()
 
         val answering = ActivityScenario.launch<EveningLockActivity>(EveningLockActivity.unpromptedIntent(app))
-        settle.on("Three moments from today.")
+        // The title shows before the questions load from the database.
+        settle.untilTrue { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Chose the restaurant")
         val asked = server.requestCount
         settle.advance(AWAY_CHECK_MILLIS + 1_000)

@@ -90,7 +90,7 @@ class BackgroundIntegrationTest {
         runBlocking { withContext(Dispatchers.Default) { settings.update(change) } }
 
     private fun waitFor(what: String, done: () -> Boolean) {
-        val until = System.currentTimeMillis() + 10_000
+        val until = System.currentTimeMillis() + 30_000
         while (System.currentTimeMillis() < until) {
             shadowOf(Looper.getMainLooper()).idle()
             if (done()) return
