@@ -37,8 +37,8 @@ class Settle(private val compose: ComposeTestRule) {
 
     /** Waits for [text] to show, scrolling a list to it if there is one. */
     fun on(text: String) = until {
-        runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, ignoreCase = true)) }
-        compose.onAllNodes(hasText(text, ignoreCase = true)).fetchSemanticsNodes().takeIf { it.isNotEmpty() }
+        runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true, ignoreCase = true)) }
+        compose.onAllNodes(hasText(text, substring = true, ignoreCase = true)).fetchSemanticsNodes().takeIf { it.isNotEmpty() }
     }
 
     /** Moves both clocks on: the system's, for delays and SystemClock, and Compose's, for frames. */

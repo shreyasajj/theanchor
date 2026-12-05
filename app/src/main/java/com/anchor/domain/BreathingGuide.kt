@@ -140,3 +140,24 @@ object BreathingGuide {
     fun formatClock(totalSeconds: Int): String =
         "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
+
+/**
+ * Breathing in place of a pause's countdown. It serves the pause only if it
+ * lasts at least as long as the countdown would have; a pause with no
+ * countdown is served by any length.
+ */
+object BreathInstead {
+    fun covers(satSeconds: Int, pauseSeconds: Int): Boolean = satSeconds >= pauseSeconds
+
+    /** The shortest sit offered that covers the pause, or the longest one. */
+    fun minutesFor(pauseSeconds: Int): Int =
+        BreathingGuide.DURATION_CHOICES_MINUTES.firstOrNull { it * 60 >= pauseSeconds }
+            ?: BreathingGuide.DURATION_CHOICES_MINUTES.last()
+
+    /** "45 seconds", "2 minutes", "1:30". */
+    fun describe(seconds: Int): String = when {
+        seconds < 60 -> if (seconds == 1) "1 second" else "$seconds seconds"
+        seconds % 60 == 0 -> if (seconds == 60) "1 minute" else "${seconds / 60} minutes"
+        else -> BreathingGuide.formatClock(seconds)
+    }
+}
