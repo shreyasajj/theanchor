@@ -137,8 +137,13 @@ class AccessibilityServiceIntegrationTest {
 
     private fun started(): List<Intent> = generateSequence { shadowOf(app).nextStartedActivity }.toList()
 
-    /** The next screen the service starts, waiting for its work off the main thread. */
-    private fun nextScreen(timeoutMillis: Long = 10_000): Intent {
+    /**
+     * The next screen the service starts, waiting for its work off the main
+     * thread. As long as the screen tests wait: a test's first decision opens
+     * the database and the settings, which on a shared CI runner has taken
+     * most of ten seconds.
+     */
+    private fun nextScreen(timeoutMillis: Long = 30_000): Intent {
         val until = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < until) {
             shadowOf(Looper.getMainLooper()).idle()

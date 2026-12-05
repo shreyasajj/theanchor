@@ -41,6 +41,12 @@ import com.anchor.domain.LimitDecision
 import com.anchor.data.settings.SettingsRepository
 import com.anchor.di.ApplicationScope
 import com.anchor.domain.LimitGate
+import com.anchor.ui.home.streakLabel
+import com.anchor.ui.components.StreakPlant
+import com.anchor.domain.Streak
+import com.anchor.domain.AnchorDate
+import com.anchor.data.settings.EnforcementMode
+import androidx.compose.runtime.collectAsState
 import com.anchor.domain.PauseLedger
 import com.anchor.ui.components.Eyebrow
 import com.anchor.ui.components.Hint
@@ -131,8 +137,12 @@ class PauseActivity : ComponentActivity() {
     @Inject lateinit var limitGate: LimitGate
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var anchorDate: AnchorDate
 
     private var completed = false
+
+    /** How long this pause waits; breathing instead must last at least as long. */
+    private var totalSeconds = SimpleDelayTimer.DEFAULT_SECONDS
     private lateinit var blockedPackage: String
 
     /** What the ledgers are keyed by: the limit's subject, or the package. */
@@ -148,7 +158,7 @@ class PauseActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val totalSeconds = intent.getIntExtra(EXTRA_SECONDS, SimpleDelayTimer.DEFAULT_SECONDS)
+        totalSeconds = intent.getIntExtra(EXTRA_SECONDS, SimpleDelayTimer.DEFAULT_SECONDS)
         blockedPackage = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE).orEmpty()
         subject = intent.getStringExtra(EXTRA_SUBJECT).orEmpty().ifEmpty { blockedPackage }
         countsAsOpen = intent.getBooleanExtra(EXTRA_COUNTS_AS_OPEN, false)
@@ -162,6 +172,7 @@ class PauseActivity : ComponentActivity() {
             AnchorTheme {
                 var remaining by remember { mutableIntStateOf(totalSeconds) }
                 var budget by remember { mutableStateOf(emptyList<String>()) }
+                val settings by settingsRepository.settings.collectAsState(initial = null)
 
                 LaunchedEffect(Unit) {
                     if (blockedPackage.isNotEmpty()) budget = limitGate.budgetFor(blockedPackage)
@@ -185,6 +196,12 @@ class PauseActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val asking = totalSeconds <= 0
+                        // What opening it could cost: the streak, as a plant.
+                        settings?.takeIf { it.enforcementMode == EnforcementMode.STREAK }?.let { s ->
+                            val days = Streak.count(s.streakStartDay, anchorDate.usageDay(s.dayResetMinute))
+                            StreakPlant(days, streakLabel(days))
+                            Spacer(Modifier.height(28.dp))
+                        }
                         Eyebrow(
                             when {
                                 asking && appLabel != null -> "Open $appLabel?"
@@ -231,12 +248,14 @@ class PauseActivity : ComponentActivity() {
                             ) { Text("Continue", style = MaterialTheme.typography.titleMedium) }
                         }
 
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { meditateInstead() },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = MaterialTheme.shapes.small,
-                        ) { Text("Breathe for a minute instead", style = MaterialTheme.typography.titleMedium) }
+                        if (settings?.showBreatheInstead == true) {
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(
+                                onClick = { meditateInstead() },
+                                modifier = Modifier.fillMaxWidth().height(54.dp),
+                                shape = MaterialTheme.shapes.small,
+                            ) { Text("Breathe for a minute instead", style = MaterialTheme.typography.titleMedium) }
+                        }
 
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -289,7 +308,7 @@ class PauseActivity : ComponentActivity() {
 
     private fun meditateInstead() {
         completed = true   // the meditation screen owns the outcome from here
-        startActivity(MeditationActivity.intent(this, blockedPackage, subject, countsAsOpen))
+        startActivity(MeditationActivity.intent(this, blockedPackage, subject, countsAsOpen, totalSeconds))
         finish()
     }
 

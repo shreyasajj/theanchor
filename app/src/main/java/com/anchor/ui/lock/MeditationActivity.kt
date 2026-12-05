@@ -26,6 +26,7 @@ import com.anchor.data.usage.MeditationSession
 import com.anchor.data.usage.MeditationSessionDao
 import com.anchor.di.ApplicationScope
 import com.anchor.domain.AnchorDate
+import com.anchor.domain.BreathInstead
 import com.anchor.domain.BreathingGuide
 import com.anchor.domain.LimitGate
 import com.anchor.domain.PauseLedger
@@ -39,8 +40,10 @@ import javax.inject.Inject
  * A guided breath instead of opening the app. Pick a length, follow the
  * circle, and at the end choose whether you still want to go in.
  *
- * Finishing counts as serving the pause, so "Open anyway" is allowed
- * afterwards. That is deliberate: the point is the pause, not the denial.
+ * A sit at least as long as the pause it replaces serves it, so "Open
+ * anyway" is allowed afterwards. That is deliberate: the point is the pause,
+ * not the denial. A shorter one does not: breathing is not a way round the
+ * wait. With no countdown to serve, any length does.
  */
 @AndroidEntryPoint
 class MeditationActivity : ComponentActivity() {
@@ -59,6 +62,9 @@ class MeditationActivity : ComponentActivity() {
     /** Whether the pause this sit replaces was the limit's, so going in is an open. */
     private var countsAsOpen = false
 
+    /** The countdown this sit stands in for; it must last at least this long. */
+    private var pauseSeconds = 0
+
     /** Set once the user has chosen what happens next, so onStop can tell
      *  a deliberate exit from simply walking away. */
     private var resolved = false
@@ -69,13 +75,14 @@ class MeditationActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         blockedPackage = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE)?.takeIf { it.isNotEmpty() }
         countsAsOpen = intent.getBooleanExtra(PauseActivity.EXTRA_COUNTS_AS_OPEN, false)
+        pauseSeconds = intent.getIntExtra(EXTRA_PAUSE_SECONDS, 0).coerceAtLeast(0)
         subject = intent.getStringExtra(EXTRA_SUBJECT)?.takeIf { it.isNotEmpty() } ?: blockedPackage
         val appLabel = blockedPackage?.let { AppLabels.app(this, it) }
 
         setContent {
             AnchorTheme {
                 var stage by remember { mutableStateOf(Stage.CHOOSE) }
-                var minutes by remember { mutableStateOf(1) }
+                var minutes by remember { mutableStateOf(BreathInstead.minutesFor(pauseSeconds)) }
                 var satSeconds by remember { mutableStateOf(0) }
                 val settings by settingsRepository.settings.collectAsState(initial = AnchorSettings())
 
@@ -99,7 +106,10 @@ class MeditationActivity : ComponentActivity() {
                                 onStart = { stage = Stage.BREATHING },
                                 skipLabel = "Not now",
                                 onSkip = { leave() },
-                                hint = "${BreathingGuide.describe(settings.breathPattern)} Follow the circle.",
+                                hint = "${BreathingGuide.describe(settings.breathPattern)} Follow the circle." +
+                                    (appLabel?.takeIf { pauseSeconds > 0 }
+                                        ?.let { " Breathe at least ${BreathInstead.describe(pauseSeconds)} to open $it after." }
+                                        ?: ""),
                             )
 
                             Stage.BREATHING -> BreathingSit(
@@ -118,15 +128,22 @@ class MeditationActivity : ComponentActivity() {
                                 },
                             )
 
-                            else -> SitDone(
-                                satSeconds = satSeconds,
-                                hint = appLabel?.let { "You can still open $it if you want to." }
-                                    ?: "Back to your day.",
-                                primaryLabel = "I'm good",
-                                onPrimary = { leave() },
-                                secondaryLabel = appLabel?.let { "Open $it anyway" },
-                                onSecondary = { openAnyway() },
-                            )
+                            else -> {
+                                val served = BreathInstead.covers(satSeconds, pauseSeconds)
+                                SitDone(
+                                    satSeconds = satSeconds,
+                                    hint = when {
+                                        appLabel == null -> "Back to your day."
+                                        served -> "You can still open $appLabel if you want to."
+                                        else -> "The pause was ${BreathInstead.describe(pauseSeconds)}. Breathe at " +
+                                            "least that long to open $appLabel."
+                                    },
+                                    primaryLabel = "I'm good",
+                                    onPrimary = { leave() },
+                                    secondaryLabel = appLabel?.let { if (served) "Open $it anyway" else "Breathe again" },
+                                    onSecondary = { if (served) openAnyway() else stage = Stage.CHOOSE },
+                                )
+                            }
                         }
                     }
                 }
@@ -183,6 +200,7 @@ class MeditationActivity : ComponentActivity() {
     companion object {
         const val EXTRA_BLOCKED_PACKAGE = "com.anchor.extra.BLOCKED_PACKAGE"
         const val EXTRA_SUBJECT = "com.anchor.extra.PAUSE_SUBJECT"
+        const val EXTRA_PAUSE_SECONDS = "com.anchor.extra.PAUSE_SECONDS"
 
         /** Below this a sit is not worth recording. */
         const val MIN_RECORDED_SECONDS = 20
@@ -192,12 +210,14 @@ class MeditationActivity : ComponentActivity() {
             blockedPackage: String? = null,
             subject: String? = blockedPackage,
             countsAsOpen: Boolean = false,
+            pauseSeconds: Int = 0,
         ): Intent =
             Intent(context, MeditationActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 if (blockedPackage != null) putExtra(EXTRA_BLOCKED_PACKAGE, blockedPackage)
                 if (subject != null) putExtra(EXTRA_SUBJECT, subject)
                 putExtra(PauseActivity.EXTRA_COUNTS_AS_OPEN, countsAsOpen)
+                putExtra(EXTRA_PAUSE_SECONDS, pauseSeconds)
             }
     }
 }

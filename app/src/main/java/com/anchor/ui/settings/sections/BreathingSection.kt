@@ -12,6 +12,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,16 @@ fun BreathingSection(
 ) {
     SettingsSection(title = "Breathing") {
         Hint("Used by every guided sit: instead of an app, and the evening sit.")
+        SettingRow(
+            "Offer to breathe instead",
+            supporting = "Shows \"Breathe for a minute instead\" on the pause before an app. Breathing gets you " +
+                "in only if it lasts at least as long as the pause; with no countdown, any length does.",
+        ) {
+            Switch(
+                checked = settings.showBreatheInstead,
+                onCheckedChange = { on -> onChange { it.copy(showBreatheInstead = on) } },
+            )
+        }
         RadioGroup(
             options = BreathPreset.entries,
             selected = settings.breathPreset,
