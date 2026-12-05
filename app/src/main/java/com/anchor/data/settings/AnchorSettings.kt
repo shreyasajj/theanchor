@@ -145,6 +145,11 @@ data class AnchorSettings(
     val eveningSitMinutes: Int = 5,
 
     // --- Breathing ---
+    /**
+     * Offer "Breathe for a minute instead" on the pause screen. Breathing
+     * stands in for the wait only if it lasts at least as long as the pause.
+     */
+    val showBreatheInstead: Boolean = true,
     /** Which pattern every guided sit follows. */
     val breathPreset: BreathPreset = BreathPreset.CALM,
     /** The seconds used when [breathPreset] is CUSTOM. */

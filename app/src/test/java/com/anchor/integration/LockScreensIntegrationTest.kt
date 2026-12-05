@@ -1,6 +1,9 @@
 package com.anchor.integration
 
 import android.app.Application
+import com.anchor.data.settings.AnchorSettings
+import com.anchor.domain.AnchorDate
+import androidx.compose.ui.test.onNodeWithContentDescription
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.MockResponse
@@ -76,6 +79,7 @@ class LockScreensIntegrationTest {
     @Inject lateinit var opens: LimitOpenDao
     @Inject lateinit var sessions: MeditationSessionDao
     @Inject lateinit var enforcer: LockdownEnforcer
+    @Inject lateinit var anchorDate: AnchorDate
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
@@ -186,6 +190,54 @@ class LockScreensIntegrationTest {
         val sit = started().single { it.component?.className == MeditationActivity::class.java.name }
         assertThat(sit.getStringExtra(MeditationActivity.EXTRA_BLOCKED_PACKAGE)).isEqualTo(YOUTUBE)
         assertThat(sit.getBooleanExtra(PauseActivity.EXTRA_COUNTS_AS_OPEN, false)).isTrue()
+        // The sit must last as long as the wait it replaces.
+        assertThat(sit.getIntExtra(MeditationActivity.EXTRA_PAUSE_SECONDS, -1)).isEqualTo(5)
+    }
+
+    @Test
+    fun `breathing shorter than the pause does not open the app`() {
+        val limit = limit { copy(preOpenDelaySeconds = 90) }
+        PauseLedger.begin(limit.subject)
+        val scenario = ActivityScenario.launch<MeditationActivity>(
+            MeditationActivity.intent(app, YOUTUBE, limit.subject, countsAsOpen = true, pauseSeconds = 90)
+        )
+        settle.on("Breathe at least 1:30 to open YouTube after.")
+        // The shortest sit that covers the pause is picked for you.
+        click("Begin")
+        settle.advance(30_000)
+        click("That's enough")
+        settle.on("The pause was 1:30. Breathe at least that long to open YouTube.")
+        assertThat(compose.onAllNodes(hasText("Open YouTube anyway")).fetchSemanticsNodes()).isEmpty()
+
+        // Again, and long enough this time.
+        click("Breathe again")
+        settle.on("Begin")
+        click("Begin")
+        settle.advance(95_000)
+        click("That's enough")
+        settle.on("Open YouTube anyway")
+        click("Open YouTube anyway")
+        settle.finishing(scenario)
+        assertThat(PauseLedger.isSatisfied(limit.subject, System.currentTimeMillis())).isTrue()
+    }
+
+    @Test
+    fun `the pause shows the streak as a plant, and can leave breathing out`() {
+        val today = anchorDate.usageDay(AnchorSettings().dayResetMinute)
+        settle.read {
+            settings.update {
+                it.copy(
+                    enforcementMode = EnforcementMode.STREAK,
+                    streakStartDay = java.time.LocalDate.parse(today).minusDays(4).toString(),
+                    showBreatheInstead = false,
+                )
+            }
+        }
+        val scenario = ActivityScenario.launch<PauseActivity>(PauseActivity.intent(app, 5, YOUTUBE))
+        settle.on("5-day streak")
+        compose.onNodeWithContentDescription("Your streak's plant, a young plant with 5 leaves").assertExists()
+        assertThat(compose.onAllNodes(hasText("Breathe for a minute instead")).fetchSemanticsNodes()).isEmpty()
+        scenario.close()
     }
 
     // --- Breathing instead ---

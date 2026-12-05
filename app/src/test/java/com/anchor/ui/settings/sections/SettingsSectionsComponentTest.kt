@@ -299,6 +299,8 @@ class SettingsSectionsComponentTest {
     fun `breathing presets, custom seconds and vibration styles`() {
         val felt = mutableListOf<VibrationStyle>()
         show { BreathingSection(settings, onChange) { felt += it } }
+        switch("Offer to breathe instead")
+        assertThat(settings.showBreatheInstead).isFalse()
         click("Box")
         assertThat(settings.breathPreset).isEqualTo(BreathPreset.BOX)
         rule.onNodeWithText("Shorter Breathe in").assertDoesNotExist()

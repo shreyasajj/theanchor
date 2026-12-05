@@ -50,6 +50,7 @@ class SettingsRepository @Inject constructor(
         val BEDROOM_END = intPreferencesKey("bedroom_end")
         val ENFORCE_WITHOUT_HA = booleanPreferencesKey("enforce_without_ha")
         val RELOCK_BUBBLE = booleanPreferencesKey("relock_bubble")
+        val BREATHE_INSTEAD = booleanPreferencesKey("breathe_instead")
         val PAUSES_OWED = stringSetPreferencesKey("pauses_owed")
         val ENFORCEMENT_MODE = stringPreferencesKey("enforcement_mode")
         val STREAK_START = stringPreferencesKey("streak_start_day")
@@ -113,6 +114,7 @@ class SettingsRepository @Inject constructor(
             prefs[Keys.BEDROOM_END] = next.bedroomEndMinute
             prefs[Keys.ENFORCE_WITHOUT_HA] = next.enforceWithoutHomeAssistant
             prefs[Keys.RELOCK_BUBBLE] = next.showRelockBubble
+            prefs[Keys.BREATHE_INSTEAD] = next.showBreatheInstead
             prefs[Keys.PAUSES_OWED] = next.pausesOwed
             prefs[Keys.ENFORCEMENT_MODE] = next.enforcementMode.name
             prefs[Keys.LIMIT_BYPASSES] = next.limitBypasses
@@ -201,6 +203,7 @@ class SettingsRepository @Inject constructor(
             bedroomEndMinute = this[Keys.BEDROOM_END] ?: d.bedroomEndMinute,
             enforceWithoutHomeAssistant = this[Keys.ENFORCE_WITHOUT_HA] ?: d.enforceWithoutHomeAssistant,
             showRelockBubble = this[Keys.RELOCK_BUBBLE] ?: d.showRelockBubble,
+            showBreatheInstead = this[Keys.BREATHE_INSTEAD] ?: d.showBreatheInstead,
             pausesOwed = this[Keys.PAUSES_OWED] ?: d.pausesOwed,
             enforcementMode = this[Keys.ENFORCEMENT_MODE]?.toEnforcementMode() ?: d.enforcementMode,
             streakStartDay = this[Keys.STREAK_START],
