@@ -27,7 +27,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: shreyasajj/ci/.github/workflows/codeql.yml@latest
+    uses: shreyasajj/ci/.github/workflows/codeql.yml@feat/level-image-and-artifacts
     with:
       languages: '["java-kotlin", "actions"]'
       build-command: ./gradlew :app:assembleDebug

@@ -25,7 +25,7 @@ jobs:
   ci:
     permissions:
       contents: read
-    uses: shreyasajj/ci/.github/workflows/gradle.yml@latest
+    uses: shreyasajj/ci/.github/workflows/gradle.yml@feat/level-image-and-artifacts
     with:
       java-version: "25"
       android-sdk-packages: platforms;android-37.0 build-tools;37.0.0
@@ -44,7 +44,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: shreyasajj/ci/.github/workflows/report.yml@latest
+    uses: shreyasajj/ci/.github/workflows/report.yml@feat/level-image-and-artifacts
     with:
       needs: ${{ toJSON(needs) }}
       # Every line is covered across the three levels; keep it that way.
@@ -55,7 +55,7 @@ jobs:
     if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
     permissions:
       contents: read
-    uses: shreyasajj/ci/.github/workflows/next-version.yml@latest
+    uses: shreyasajj/ci/.github/workflows/next-version.yml@feat/level-image-and-artifacts
     with:
       # The first release: the builds before it were 1.0 (tags build-N, versionCode up to the run
       # number), so 1.1.0 (versionCode 1001000) installs over every one of them.
@@ -78,7 +78,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Java, the Android SDK and Gradle
-        uses: shreyasajj/ci/actions/gradle-setup@latest
+        uses: shreyasajj/ci/actions/gradle-setup@feat/level-image-and-artifacts
         with:
           java-version: "25"
           android-sdk-packages: platforms;android-37.0 build-tools;37.0.0
@@ -134,7 +134,7 @@ jobs:
     if: needs.version.outputs.release == 'true'
     permissions:
       contents: write
-    uses: shreyasajj/ci/.github/workflows/publish.yml@latest
+    uses: shreyasajj/ci/.github/workflows/publish.yml@feat/level-image-and-artifacts
     with:
       version: ${{ needs.version.outputs.version }}
       tag: ${{ needs.version.outputs.tag }}
