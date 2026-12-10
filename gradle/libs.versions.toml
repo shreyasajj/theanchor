@@ -1,10 +1,10 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
-ksp = "2.3.14"
-hilt = "2.60.1"
+kotlin = "2.5.0"
+ksp = "2.3.15"
+hilt = "2.61"
 room = "2.8.5"
-composeBom = "2024.09.03"
+composeBom = "2026.12.00"
 lifecycle = "2.8.6"
 retrofit = "3.0.0"
 okhttp = "5.5.1"
@@ -16,7 +16,7 @@ turbine = "1.2.1"
 truth = "1.4.5"
 coroutines = "1.11.0"
 jacoco = "0.8.16"
-work = "2.11.2"
+work = "2.12.0"
 # Build-classpath floors for libraries AGP pulls in; see the root build.gradle.kts.
 bouncycastle = "1.87"
 
