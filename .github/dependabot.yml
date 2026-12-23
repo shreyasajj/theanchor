@@ -29,3 +29,10 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: fix(deps)
+    # Kotlin stays below 2.4.30: CodeQL 2.27.6 cannot analyse newer versions, and a pull request
+    # without CodeQL results cannot merge. Remove this once CodeQL supports them.
+    ignore:
+      - dependency-name: org.jetbrains.kotlin.plugin.*
+        versions: [">=2.4.30"]
+      - dependency-name: org.jetbrains.kotlin:*
+        versions: [">=2.4.30"]
