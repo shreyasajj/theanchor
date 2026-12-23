@@ -228,5 +228,12 @@ dependencies {
         add("androidLintTool", libs.buildscript.bcutil)
         add("androidLintTool", libs.buildscript.commons.lang3)
         add("androidLintTool", libs.buildscript.httpclient)
+        add("androidLintTool", libs.buildscript.guava)
+
+        // GHSA-xxph-c9ww-hj94: the Hilt and Room annotation processors bring in
+        // a vulnerable guava too. The KSP and Hilt processor classpaths extend
+        // these two. Remove once both ship 33.7.2 or later.
+        add("ksp", libs.buildscript.guava)
+        add("kspTest", libs.buildscript.guava)
     }
 }

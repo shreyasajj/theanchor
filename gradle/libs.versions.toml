@@ -68,6 +68,9 @@ buildscript-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
 buildscript-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
 buildscript-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.22.0" }
 buildscript-httpclient = { module = "org.apache.httpcomponents:httpclient", version = "4.5.14" }
+# GHSA-xxph-c9ww-hj94. Also raised on the annotation processor classpath (ksp). Remove once AGP,
+# Hilt and Room bring in 33.7.2 or later themselves.
+buildscript-guava = { module = "com.google.guava:guava", version = "33.7.2-jre" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
