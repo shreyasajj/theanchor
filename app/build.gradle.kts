@@ -36,7 +36,9 @@ val releaseKey: Map<String, String>? =
 
 android {
     namespace = "com.anchor"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.anchor"
