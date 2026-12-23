@@ -11,6 +11,7 @@ buildscript {
             classpath(libs.buildscript.bcutil)
             classpath(libs.buildscript.jose4j)
             classpath(libs.buildscript.jdom2)
+            classpath(libs.buildscript.guava)
         }
     }
 }
